@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Propuesta: un sistema de caja para Bodega Lorena</title>
+<style>
+  @page { size: A4; margin: 16mm 17mm 18mm; }
+  :root { --verde: #15803d; --verde-claro: #ecfdf3; --gris: #57534e; --linea: #d6d3d1; --ambar: #fef7e6; }
+  * { box-sizing: border-box; }
+  body { font-family: "Noto Sans", "Segoe UI", Arial, sans-serif; font-size: 11.5pt; line-height: 1.45; color: #1c1917; margin: 0 auto; max-width: 180mm; padding: 10mm 0; }
+  @media print { body { padding: 0; } }
+  h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 4px; color: var(--verde); }
+  .sub { font-size: 13pt; color: var(--gris); margin: 0 0 6px; }
+  .meta { font-size: 10pt; color: var(--gris); border-bottom: 2px solid var(--verde); padding-bottom: 10px; margin-bottom: 18px; }
+  h2 { font-size: 15pt; color: var(--verde); margin: 26px 0 8px; break-after: avoid; }
+  h2 .n { display: inline-block; min-width: 1.6em; }
+  h3 { font-size: 12pt; margin: 14px 0 4px; break-after: avoid; }
+  p { margin: 0 0 9px; }
+  .lead { font-size: 12.5pt; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 10.5pt; }
+  th, td { border: 1px solid var(--linea); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--verde-claro); font-weight: 700; }
+  tr { break-inside: avoid; }
+  td.num { white-space: nowrap; }
+  .caja { border: 1.5px solid var(--verde); border-radius: 8px; padding: 10px 14px; margin: 10px 0 14px; break-inside: avoid; }
+  .caja table { margin: 4px 0; }
+  .nota { font-size: 9.5pt; color: var(--gris); }
+  ol, ul { margin: 0 0 10px; padding-left: 1.4em; }
+  li { margin-bottom: 4px; }
+  .salto { break-before: page; }
+
+  /* Plan por fases */
+  .fases { margin: 10px 0 6px; }
+  .fase { display: grid; grid-template-columns: 34mm 1fr; border: 1.5px solid var(--linea); border-radius: 8px; overflow: hidden; break-inside: avoid; }
+  .fase.actual { border-color: var(--verde); }
+  .fase .lado { background: #f5f5f4; padding: 10px; border-right: 1.5px solid var(--linea); }
+  .fase.actual .lado { background: var(--verde-claro); border-right-color: var(--verde); }
+  .fase .nombre { font-weight: 700; font-size: 12.5pt; }
+  .fase .cuando { font-size: 10pt; color: var(--gris); margin-top: 2px; }
+  .fase .costo { font-size: 10pt; font-weight: 700; margin-top: 8px; }
+  .fase .cuerpo { padding: 9px 12px; font-size: 10.5pt; }
+  .fase .cuerpo ul { margin: 0; }
+  .puerta { margin: 0 0 0 17mm; padding: 6px 0 6px 14px; border-left: 2px dashed var(--verde); font-size: 10pt; break-inside: avoid; }
+  .puerta b { color: var(--verde); }
+
+  .check { list-style: none; padding-left: 0; }
+  .check li { padding-left: 1.7em; position: relative; margin-bottom: 9px; }
+  .check li::before { content: ""; position: absolute; left: 0; top: 0.2em; width: 0.95em; height: 0.95em; border: 1.5px solid #1c1917; border-radius: 2px; }
+  .linea { display: inline-block; min-width: 45mm; border-bottom: 1px solid #1c1917; }
+  .firma { display: grid; grid-template-columns: 1fr 1fr; gap: 14mm; margin-top: 18mm; font-size: 10pt; color: var(--gris); }
+  .firma div { border-top: 1px solid #1c1917; padding-top: 4px; }
+</style>
+</head>
+<body>
+
+<h1>Propuesta: un sistema de caja para Bodega Lorena</h1>
+<p class="sub">Cómo empezar con lo mínimo, probarlo una semana y crecer de a pocos</p>
+<p class="meta">3 de diciembre de 2026 &nbsp;·&nbsp; Preparado por: <span class="linea"></span></p>
+
+<h2><span class="n">1.</span>Resumen</h2>
+<p class="lead">Le proponemos probar durante una semana, sin comprar nada, un sistema de caja en la computadora del mostrador. Anota cada venta, los fiados y el cuadre de caja, y le muestra cuánto gana la bodega.</p>
+
+<div class="caja">
+  <table>
+    <tr><th style="width:24%">Paso</th><th>Qué es</th><th style="width:22%">Costo</th></tr>
+    <tr><td><b>Prueba</b></td><td>1 semana, en horas tranquilas, sin dejar el cuaderno</td><td class="num">S/ 0</td></tr>
+    <tr><td><b>Uso diario</b></td><td>Todas las ventas, los fiados y la caja</td><td class="num">unos S/ 30 al mes</td></tr>
+    <tr><td><b>Lector de códigos</b></td><td>Se compra una sola vez, si la prueba sale bien</td><td class="num">S/ 50 a 120</td></tr>
+    <tr><td><b>Capacitación</b></td><td>20 minutos por persona, en el mismo mostrador</td><td class="num">incluida</td></tr>
+  </table>
+  <p class="nota">Precios aproximados, a confirmar antes de comprar (ver punto 5).</p>
+</div>
+
+<p><b>Qué cambia en el mostrador.</b> En lugar de sumar a mano y anotar en el cuaderno, el cajero toca el producto en la pantalla o lo pasa por el lector. Lo que se pesa aparece primero, y el sistema calcula el precio. Al cerrar, el sistema dice cuánto efectivo y cuánto Yape o Plin debe haber.</p>
+<p><b>Qué le pedimos.</b> Una semana de prueba con la computadora que ya tiene la bodega. Si funciona, se usa todos los días y se agregan equipos de uno en uno: balanza conectada, impresora de tickets, pedidos por WhatsApp. Si no funciona, se deja, sin costo.</p>
+<p><b>Qué no hace.</b> No emite boletas ni facturas electrónicas de SUNAT. El ticket es solo un comprobante interno.</p>
+
+<h2><span class="n">2.</span>Qué problemas resuelve</h2>
+<p>El sistema apunta a los problemas de todos los días en una bodega con fiados, frutas y verduras.</p>
+<table>
+  <tr><th style="width:42%">Problema frecuente</th><th>Cómo ayuda el sistema</th></tr>
+  <tr><td>Los fiados viven en un cuaderno y cuesta saber cuánto debe cada casero.</td><td>Cada casero tiene su cuenta: lo que debe, lo que abonó y un límite que pone solo la dueña.</td></tr>
+  <tr><td>Al cerrar, no se sabe si la caja cuadra ni por qué falta plata.</td><td>El sistema calcula cuánto efectivo debe haber. Solo se cuenta el efectivo y aparece la diferencia.</td></tr>
+  <tr><td>No se sabe con exactitud cuánto se gana.</td><td>La dueña ve ventas y ganancia por día, semana y mes, también desde su celular.</td></tr>
+  <tr><td>Martes y jueves hay cola y se atiende a un cliente por vez.</td><td>Se atienden hasta 6 clientes a la vez en la misma pantalla. Lo que se pesa está primero.</td></tr>
+  <tr><td>Capturas falsas de Yape o Plin.</td><td>Cada pago queda “por revisar” hasta que alguien lo confirma en el celular de la bodega, y queda su nombre.</td></tr>
+  <tr><td>Los precios del mercado cambian seguido.</td><td>La dueña cambia muchos precios de una vez y queda el historial.</td></tr>
+  <tr><td>Productos que se acaban sin aviso.</td><td>Aviso de stock bajo en lo que se vende por unidad. Lo que se pesa no se controla, para no dar trabajo extra.</td></tr>
+</table>
+
+<h2><span class="n">3.</span>Un día normal con el sistema</h2>
+<ol>
+  <li><b>Al abrir:</b> el cajero entra con su usuario y clave, y abre la caja con el sencillo del día.</li>
+  <li><b>Al vender:</b> toca el producto en la pantalla (botones grandes con foto) o lo pasa por el lector de códigos.</li>
+  <li><b>Frutas y verduras:</b> el cliente embolsa y el cajero pesa. Con balanza conectada, el producto se agrega solo; sin ella, se escribe el peso. También se vende por monto: “deme S/ 2 de pan”.</li>
+  <li><b>Si llega otro cliente:</b> se toca “Otro cliente”, se le atiende y luego se vuelve al primero sin perder nada.</li>
+  <li><b>Al cobrar:</b> efectivo (calcula el vuelto), Yape, Plin, una mezcla, o fiado a un casero.</li>
+  <li><b>Durante el día:</b> si se saca plata de la caja (pago al panadero, la luz), se anota el motivo. Si llega mercadería, se registra la compra.</li>
+  <li><b>Al cerrar:</b> se cuenta el efectivo y el sistema dice si sobra o falta. Se revisan los Yapes del día.</li>
+  <li><b>La dueña, desde donde esté:</b> ve las ventas, la ganancia y lo más vendido.</li>
+</ol>
+
+<h2 class="salto"><span class="n">4.</span>Plan por fases, empezando con lo mínimo</h2>
+<p class="lead">Se empieza con lo que ya hay y se agrega una cosa a la vez, solo cuando la fase anterior funciona.</p>
+
+<div class="fases">
+  <div class="fase actual">
+    <div class="lado"><div class="nombre">Fase 0<br>Prueba</div><div class="cuando">1 semana</div><div class="costo">S/ 0</div></div>
+    <div class="cuerpo"><ul>
+      <li>Se usa la computadora que ya tiene la bodega. El lector de códigos no es necesario: se busca o se toca el producto.</li>
+      <li>Se cargan los 50 a 100 productos que más se venden, con su precio (1 a 2 horas, juntos).</li>
+      <li>Se usa en horas tranquilas, sin empezar un martes ni un jueves, y sin dejar el cuaderno.</li>
+    </ul></div>
+  </div>
+  <div class="puerta"><b>Pasamos a la Fase 1 si:</b> el cajero cobra sin ayuda y el cierre de caja cuadra, o explica la diferencia.</div>
+
+  <div class="fase">
+    <div class="lado"><div class="nombre">Fase 1<br>Uso diario</div><div class="cuando">semanas 2 a 5</div><div class="costo">unos S/ 30 al mes + lector</div></div>
+    <div class="cuerpo"><ul>
+      <li>El sistema pasa a un servidor en internet: copia de seguridad diaria y la dueña lo mira desde su celular.</li>
+      <li>Todas las ventas, los fiados y la caja van en el sistema. Se deja el cuaderno de fiados.</li>
+      <li>Los productos que faltan se registran con el lector la primera vez que se venden.</li>
+    </ul></div>
+  </div>
+  <div class="puerta"><b>Pasamos a la Fase 2 si:</b> durante 2 semanas seguidas se registran todas las ventas y la caja se cierra cada día.</div>
+
+  <div class="fase">
+    <div class="lado"><div class="nombre">Fase 2<br>Equipos</div><div class="cuando">meses 2 y 3</div><div class="costo">según lo que se elija</div></div>
+    <div class="cuerpo"><ul>
+      <li>De uno en uno, y solo lo que la dueña quiera: balanza conectada, impresora de tickets, pantalla para el cliente con el QR de Yape.</li>
+      <li>Pedidos por WhatsApp: los mensajes de los caseros llegan al sistema y se arman para recoger.</li>
+    </ul></div>
+  </div>
+  <div class="puerta"><b>Seguimos mejorando si:</b> cada equipo nuevo ahorra tiempo en el mostrador. Si no ayuda, se quita.</div>
+
+  <div class="fase">
+    <div class="lado"><div class="nombre">Fase 3<br>Mejoras</div><div class="cuando">desde el mes 4</div><div class="costo">a acordar</div></div>
+    <div class="cuerpo"><ul>
+      <li>Según lo que pida la dueña. Por ejemplo: bolsas pre-pesadas con etiqueta para los días de mercado, respuestas automáticas por WhatsApp o una segunda caja.</li>
+    </ul></div>
+  </div>
+</div>
+
+<h2 class="salto"><span class="n">5.</span>Qué se necesita y cuánto cuesta</h2>
+<p>Para el uso diario bastan unos S/ 30 al mes y un lector de S/ 50 a 120. Todo lo demás es opcional y se decide después.</p>
+<table>
+  <tr><th style="width:27%">Qué</th><th>Para qué</th><th style="width:10%">Fase</th><th style="width:23%">Costo aproximado</th></tr>
+  <tr><td>Computadora del mostrador (la actual)</td><td>Usar el sistema, con Google Chrome</td><td>0</td><td class="num">S/ 0</td></tr>
+  <tr><td>Lector de códigos de barras USB</td><td>Pasar productos sin buscarlos</td><td>1</td><td>S/ 50 a 120, una vez</td></tr>
+  <tr><td>Servidor en internet</td><td>Guardar la información y entrar desde el celular</td><td>1</td><td>S/ 20 a 30 al mes (US$ 5 a 7)</td></tr>
+  <tr><td>Dirección web propia</td><td>Entrar con conexión segura (el candado del navegador)</td><td>1</td><td>S/ 45 a 60 al año</td></tr>
+  <tr><td>Espacio en la nube para copias</td><td>Copia de seguridad diaria</td><td>1</td><td>S/ 0 (espacio gratuito)</td></tr>
+  <tr><td>Impresora de tickets térmica 58 mm</td><td>Ticket para el cliente</td><td>2</td><td>S/ 120 a 250, más rollos</td></tr>
+  <tr><td>Balanza con salida por cable</td><td>Que el peso entre solo al sistema</td><td>2</td><td>S/ 0 si la actual la tiene; si no, S/ 400 a 900</td></tr>
+  <tr><td>Pantalla para el cliente</td><td>Que vea su cuenta y el QR de Yape</td><td>2</td><td>S/ 0 con un monitor o tablet que ya tengan</td></tr>
+  <tr><td>WhatsApp oficial para pedidos</td><td>Recibir pedidos dentro del sistema</td><td>2</td><td>Recibir: sin costo; confirmar condiciones de Meta</td></tr>
+  <tr><td>Instalación, carga de productos y acompañamiento</td><td>Dejarlo funcionando y enseñar</td><td>todas</td><td>a acordar</td></tr>
+</table>
+<p class="nota">Precios de referencia aproximados (diciembre de 2026), sin consultar tiendas: confirmar antes de comprar. Tipo de cambio aproximado: S/ 3.75 por dólar. La balanza conectada necesita Google Chrome o Microsoft Edge en una computadora, no en un celular.</p>
+
+<h2><span class="n">6.</span>Capacitación</h2>
+<p>Cada persona aprende en 20 minutos, en el mismo mostrador y con productos de verdad.</p>
+<ul>
+  <li><b>Cajero o cajera (20 min):</b> buscar y tocar productos, usar el lector, pesar, cobrar en efectivo y con Yape, fiar, “Otro cliente”, abrir y cerrar la caja.</li>
+  <li><b>Dueña (20 min más):</b> ver ventas y ganancia, cambiar precios, manejar fiados y límites, crear usuarios y mirar si la copia de seguridad está en verde.</li>
+  <li><b>Una hoja junto a la caja</b> con los pasos más usados, en letra grande.</li>
+  <li><b>Acompañamiento:</b> alguien está presente en la hora de más gente los 3 primeros días, y después hay ayuda por WhatsApp.</li>
+  <li><b>Sin miedo a equivocarse:</b> antes de cobrar, un producto mal puesto se quita con un toque, y una venta se puede dejar en espera.</li>
+</ul>
+<p>La capacitación no se hace un martes ni un jueves.</p>
+
+<h2><span class="n">7.</span>Seguridad y copias de respaldo, en simple</h2>
+<p>La información de la bodega queda protegida con claves, con un registro de quién hizo qué y con una copia diaria fuera de la bodega.</p>
+<ul>
+  <li><b>Cada persona tiene su propio usuario y clave.</b> El cajero no ve las ganancias, no anula ventas y no crea usuarios.</li>
+  <li><b>La sesión de la dueña se cierra sola</b> a los 30 minutos sin uso, por si se olvida de salir en la computadora de la caja.</li>
+  <li><b>Todo movimiento de dinero lleva un nombre:</b> salidas de caja, compras, mermas, abonos de fiados y Yapes revisados dicen “por Rosa”, “por Juan”.</li>
+  <li><b>Yape y Plin:</b> se marcan como revisados solo después de ver el aviso en el celular de la bodega. Una captura de pantalla no basta.</li>
+  <li><b>Copia de seguridad todos los días, automática,</b> guardada en la nube con candado (cifrada). En Ajustes se ve en verde si está bien y en rojo si algo falló.</li>
+  <li><b>Conexión con candado</b> (https), como la banca por internet.</li>
+  <li><b>Si alguien olvida su clave,</b> se le crea una nueva en un minuto.</li>
+</ul>
+<p>Lo que pedimos a cada persona: no anotar la clave junto a la caja, no prestarla y tocar “Salir” al irse.</p>
+
+<h2><span class="n">8.</span>Si algo falla</h2>
+<p>Para cada falla hay un plan sencillo, y el cuaderno queda siempre como respaldo.</p>
+<table>
+  <tr><th style="width:32%">Qué pasa</th><th>Qué hacemos</th></tr>
+  <tr><td>Se va el internet</td><td>Se comparten los datos de un celular con la computadora y se sigue vendiendo. Si tampoco hay señal, se anota en el cuaderno y se pasa al sistema después.</td></tr>
+  <tr><td>Se va la luz</td><td>La laptop sigue con su batería; el módem no, así que se usan los datos del celular.</td></tr>
+  <tr><td>Se malogra la computadora</td><td>La información no está en la computadora sino en el servidor. Se entra desde otra computadora o una tablet con la misma clave.</td></tr>
+  <tr><td>Falla el servidor o se borra algo</td><td>Se recupera la copia de la noche anterior. Lo vendido ese día se vuelve a ingresar con los tickets o el cuaderno.</td></tr>
+  <tr><td>Alguien olvida su clave</td><td>Quien instaló el sistema le crea una nueva en un minuto.</td></tr>
+  <tr><td>El cajero no se acostumbra</td><td>Más práctica en horas tranquilas. Si después de la prueba no funciona, se deja sin haber gastado nada.</td></tr>
+  <tr><td>Martes y jueves con mucha gente</td><td>No se empieza esos días. Se atienden varios clientes a la vez, y lo que se pesa no exige registrar las compras del mercado.</td></tr>
+</table>
+
+<h2><span class="n">9.</span>Cómo sabremos si funciona</h2>
+<p>Medimos lo mismo en la semana de prueba y un mes después, y comparamos.</p>
+<table>
+  <tr><th style="width:24%">Qué medimos</th><th>Cómo</th><th style="width:34%">Meta propuesta</th></tr>
+  <tr><td>Tiempo de cobro</td><td>Reloj en mano, 10 clientes en una hora normal</td><td>Igual o menor que con el cuaderno</td></tr>
+  <tr><td>Cuadre de caja</td><td>Diferencia al cierre, que da el sistema</td><td>Saber la diferencia exacta todos los días, y que baje</td></tr>
+  <tr><td>Fiados</td><td>Cuenta de cada casero en el sistema</td><td>Ningún fiado fuera del sistema</td></tr>
+  <tr><td>Ganancia</td><td>Reporte de ventas de la dueña</td><td>Conocer la ganancia de cada semana</td></tr>
+  <tr><td>Productos agotados</td><td>Avisos de stock bajo</td><td>Menos clientes que se van porque “no hay”</td></tr>
+  <tr><td>Uso real</td><td>Ventas registradas frente a ventas del día</td><td>Todas, desde la Fase 1</td></tr>
+</table>
+
+<h2 class="salto"><span class="n">10.</span>Próximos pasos</h2>
+<p>Para empezar la prueba basta con elegir la fecha y quién la hace, y dedicar unas 2 horas a cargar los productos.</p>
+<ul class="check">
+  <li>Aprobar la semana de prueba. Fecha de inicio: <span class="linea"></span> (no martes ni jueves)</li>
+  <li>Elegir quién hará la prueba en la caja: <span class="linea"></span></li>
+  <li>Preparar juntos la lista de los 50 a 100 productos más vendidos, con su precio.</li>
+  <li>Confirmar que la computadora del mostrador tiene Google Chrome y conexión a internet.</li>
+  <li>Al terminar la semana: reunión de 15 minutos para decidir si se pasa a la Fase 1.</li>
+  <li>Si se pasa a la Fase 1: comprar el lector de códigos y contratar el servidor y la dirección web.</li>
+</ul>
+
+<h3>Decisión</h3>
+<ul class="check">
+  <li>Sí, hagamos la semana de prueba</li>
+  <li>Sí, pero con estos cambios: <span class="linea" style="min-width:95mm"></span></li>
+  <li>No por ahora</li>
+</ul>
+
+<div class="firma">
+  <div>Firma de la dueña</div>
+  <div>Fecha</div>
+</div>
+
+</body>
+</html>

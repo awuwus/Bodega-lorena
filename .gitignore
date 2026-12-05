@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.env
+# Secretos de producción y respaldos: nunca a git
+.env.*
+!.env.example
+!.env.*.example
+!**/.env.example
+rclone.conf
+rclone/
+respaldos/
+*.log
+.DS_Store
+
+# Cliente de Prisma generado (se vuelve a crear con: npm run db:generate)
+backend/src/generated/
+
+# Fotos que sube la app en desarrollo (datos, no código)
+backend/uploads/

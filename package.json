@@ -1,0 +1,46 @@
+{
+  "name": "bodega-pos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Punto de venta ultrarrápido para bodega (abarrotes + frutas y verduras)",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:generate": "npm run db:generate -w @bodega/backend",
+    "db:migrate": "npm run db:migrate -w @bodega/backend",
+    "db:deploy": "npm run db:deploy -w @bodega/backend",
+    "db:seed": "npm run db:seed -w @bodega/backend",
+    "db:seed:force": "npm run db:seed:force -w @bodega/backend",
+    "db:clear-history": "npm run db:clear-history -w @bodega/backend --",
+    "user:reset-password": "npm run user:reset-password -w @bodega/backend --",
+    "backup": "sh scripts/backup.sh",
+    "db:reset": "npm run db:reset -w @bodega/backend",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm run dev -w @bodega/backend\" \"npm run dev -w @bodega/frontend\"",
+    "build": "npm run build -w @bodega/frontend && npm run build -w @bodega/backend",
+    "start": "npm run start -w @bodega/backend"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "concurrently": "^9.2.5",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true
+  }
+}

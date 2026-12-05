@@ -1,0 +1,14 @@
+{
+  "name": "@bodega/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lógica compartida entre backend y frontend: códigos de barras, dinero y redondeo",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test src/*.test.ts"
+  }
+}

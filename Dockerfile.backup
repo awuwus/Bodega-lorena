@@ -1,0 +1,6 @@
+# Servicio de respaldos: PostgreSQL 18 (pg_dump/pg_restore de la misma versión que la base) + rclone.
+FROM postgres:18-alpine
+RUN apk add --no-cache rclone tzdata
+COPY scripts/backup.sh scripts/backup-loop.sh scripts/restore.sh /scripts/
+ENV TZ=America/Lima
+ENTRYPOINT ["sh", "/scripts/backup-loop.sh"]

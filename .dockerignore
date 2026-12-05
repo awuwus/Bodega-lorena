@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.env
+**/.env
+backend/uploads
+*.log
+**/.env.*
+!**/.env*.example
+rclone.conf
+rclone
+respaldos

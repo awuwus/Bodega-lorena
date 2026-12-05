@@ -1,0 +1,101 @@
+# Base de datos del POS de la bodega.
+#   docker compose up -d db      -> levanta PostgreSQL
+#   docker compose down          -> lo detiene (los datos quedan en el volumen)
+#
+# Si ya tienes PostgreSQL instalado en tu PC usando el puerto 5432,
+# levanta este contenedor en otro puerto:  DB_PORT=5433 docker compose up -d db
+# y cambia el puerto en backend/.env (DATABASE_URL).
+name: bodega
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: bodega-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bodega
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bodega}
+      POSTGRES_DB: bodega
+      TZ: America/Lima
+      PGTZ: America/Lima
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      # Desde PostgreSQL 18 la imagen oficial guarda los datos bajo /var/lib/postgresql
+      - bodega_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bodega -d bodega"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Producción (perfil "prod"): la app y Caddy con HTTPS automático
+  app:
+    profiles: ["prod"]
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://bodega:${POSTGRES_PASSWORD:-bodega}@db:5432/bodega
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_NAME: ${ADMIN_NAME:-Dueña}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_DEMO: ${SEED_DEMO:-0}
+      SEED_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_SIMULATOR: ${WHATSAPP_SIMULATOR:-off}
+      # Para mostrar en Ajustes cómo salió el último respaldo.
+      BACKUP_DIR: /respaldos
+    volumes:
+      - bodega_uploads:/data/uploads
+      - ./respaldos:/respaldos:ro
+
+  # Respaldo diario de la base y las fotos, con copia cifrada a la nube (rclone). Ver README → Respaldos.
+  backup:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile.backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: America/Lima
+      DATABASE_URL: postgresql://bodega:${POSTGRES_PASSWORD:-bodega}@db:5432/bodega
+      UPLOADS_DIR: /data/uploads
+      BACKUP_DIR: /respaldos
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_CLOUD_DAYS: ${BACKUP_KEEP_CLOUD_DAYS:-90}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+    volumes:
+      - bodega_uploads:/data/uploads
+      - ./respaldos:/respaldos
+      # Carpeta con rclone.conf (se crea con "rclone config" en tu PC). Nunca la subas a git.
+      - ./rclone:/config/rclone
+
+  caddy:
+    profiles: ["prod"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:?Falta DOMAIN en .env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  bodega_pgdata:
+  bodega_uploads:
+  caddy_data:
+  caddy_config:

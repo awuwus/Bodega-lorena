@@ -1,0 +1,197 @@
+{
+  "papa-blanca": {
+    "file": "papa-blanca.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "papa-amarilla": {
+    "file": "papa-amarilla.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT), adaptada"
+  },
+  "cebolla-roja": {
+    "file": "cebolla-roja.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT), adaptada"
+  },
+  "tomate-italiano": {
+    "file": "tomate-italiano.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "limon": {
+    "file": "limon.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "zanahoria": {
+    "file": "zanahoria.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "camote": {
+    "file": "camote.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "ajo": {
+    "file": "ajo.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "choclo": {
+    "file": "choclo.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "platano-de-seda": {
+    "file": "platano-de-seda.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "mandarina": {
+    "file": "mandarina.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "manzana-israel": {
+    "file": "manzana-israel.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "palta-fuerte": {
+    "file": "palta-fuerte.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "papaya": {
+    "file": "papaya.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT), adaptada"
+  },
+  "aji-amarillo": {
+    "file": "aji-amarillo.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT), adaptada"
+  },
+  "huevos": {
+    "file": "huevos.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "pan-frances": {
+    "file": "pan-frances.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "pack-sopa": {
+    "file": "pack-sopa.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "pack-aderezo": {
+    "file": "pack-aderezo.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT), adaptada"
+  },
+  "pack-ensalada": {
+    "file": "pack-ensalada.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "frijol-canario": {
+    "file": "frijol-canario.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT), adaptada"
+  },
+  "lentejas": {
+    "file": "lentejas.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT), adaptada"
+  },
+  "arroz-suelto": {
+    "file": "arroz-suelto.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "leche-gloria": {
+    "file": "leche-gloria.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "arroz-costeno": {
+    "file": "arroz-costeno.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "aceite-primor": {
+    "file": "aceite-primor.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "azucar-rubia": {
+    "file": "azucar-rubia.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "fideos-don-vittorio": {
+    "file": "fideos-don-vittorio.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "atun-filete": {
+    "file": "atun-filete.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "agua-san-luis": {
+    "file": "agua-san-luis.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "inca-kola": {
+    "file": "inca-kola.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "coca-cola-15l": {
+    "file": "coca-cola-15l.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "galleta-soda-field": {
+    "file": "galleta-soda-field.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "detergente-bolivar": {
+    "file": "detergente-bolivar.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "papel-higienico-suave": {
+    "file": "papel-higienico-suave.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  },
+  "mantequilla-gloria": {
+    "file": "mantequilla-gloria.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "yogurt-gloria": {
+    "file": "yogurt-gloria.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "chocolate-sublime": {
+    "file": "chocolate-sublime.jpg",
+    "source": "off",
+    "credit": "Foto del empaque: Open Food Facts (CC BY-SA 3.0)"
+  },
+  "sal-emsal": {
+    "file": "sal-emsal.png",
+    "source": "fluent",
+    "credit": "Ilustración 3D: Fluent Emoji © Microsoft (licencia MIT)"
+  }
+}

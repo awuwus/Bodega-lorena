@@ -1,0 +1,478 @@
+// Esquema de datos del POS de la bodega.
+// Montos en soles: Decimal(10,2). Cantidades (unidades o kilos): Decimal(10,3).
+// Fechas con zona horaria (timestamptz); los reportes por día usan America/Lima.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────── Enums ───────────────────────────────
+
+enum SaleType {
+  UNIT // por unidad (abarrotes con código de barras)
+  WEIGHT // por peso / a granel (frutas, verduras, menestras)
+  PACK // combo de precio fijo
+}
+
+enum SaleStatus {
+  PAUSED // venta en espera: el cliente fue a buscar algo más
+  PREORDER // pedido por WhatsApp: armado con anticipación, listo para recoger
+  COMPLETED
+  CANCELLED
+}
+
+enum SaleOrigin {
+  COUNTER // atendido en el mostrador
+  WHATSAPP // pedido anticipado por WhatsApp
+}
+
+enum PaymentMethod {
+  CASH
+  YAPE
+  PLIN
+  FIADO
+}
+
+/// Cómo se agregó un ítem al carrito: sirve para medir si las mejoras se usan.
+enum ItemCaptureMethod {
+  BARCODE // escaneo de código EAN de abarrote
+  PLU_SCAN // escaneo del PLU de la hoja plastificada + peso de la balanza
+  BUTTON // botón de la grilla táctil
+  SEARCH // buscador
+  SCALE // pesado en la balanza (bolsa que llenó el cliente)
+  MANUAL_WEIGHT // peso elegido a mano (1/4, 1/2, 3/4, 1 kg o digitado)
+  BY_AMOUNT // por monto: "S/ 2 de limón", "S/ 1 de pan"
+  PREPACK_LABEL // etiqueta de bolsa pre-pesada
+}
+
+enum CashSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  IN // sencillo agregado a la caja
+  OUT // pagos hechos con dinero de la caja
+}
+
+enum PriceChangeSource {
+  BULK_EDIT // /precios-rapidos
+  PRODUCT_FORM // edición del producto en /inventario
+  STOCK_ENTRY // nuevo costo al registrar una compra
+}
+
+enum UserRole {
+  OWNER // dueña: ve dashboard, edita precios, inventario y ajustes
+  CASHIER // cajero: vende, abre y cierra caja
+}
+
+enum WhatsAppStatus {
+  NEW // mensaje sin atender
+  CONVERTED // ya convertido en pedido
+  IGNORED // descartado (spam, consulta, etc.)
+}
+
+enum RoundingMode {
+  DOWN // a favor del cliente (S/ 4.37 -> S/ 4.30)
+  NEAREST // al múltiplo más cercano
+}
+
+// ───────────────────────────── Catálogo ──────────────────────────────
+
+model Category {
+  id              Int       @id @default(autoincrement())
+  name            String    @unique
+  defaultSaleType SaleType
+  color           String // hex, ej. "#16a34a"
+  sortOrder       Int       @default(0)
+  products        Product[]
+}
+
+model Product {
+  id               Int      @id @default(autoincrement())
+  name             String
+  /// EAN-13 del abarrote, "PLU001" de frutas/verduras o "PCK001" de packs.
+  barcode          String?  @unique
+  /// Número PLU para etiquetas de bolsas pre-pesadas (PLU001 -> 1).
+  pluCode          Int?     @unique
+  categoryId       Int
+  category         Category @relation(fields: [categoryId], references: [id])
+  saleType         SaleType
+  /// Precio por unidad o por kilo.
+  price            Decimal  @db.Decimal(10, 2)
+  costPrice        Decimal  @default(0) @db.Decimal(10, 2)
+  stockQuantity    Decimal  @default(0) @db.Decimal(10, 3)
+  minStockAlert    Decimal  @default(0) @db.Decimal(10, 3)
+  /// Si es false, las ventas, compras y mermas no mueven el stock ni hay avisos (lo del mercado que no se registra).
+  trackStock       Boolean  @default(true)
+  isQuickAccess    Boolean  @default(false)
+  quickAccessOrder Int      @default(0)
+  /// Permite vender un producto por unidad indicando el monto: "S/ 2 de pan".
+  sellByAmount     Boolean  @default(false)
+  /// Emoji para reconocer el botón de un vistazo en la grilla táctil.
+  icon             String?
+  imageUrl         String?
+  /// Crédito de la imagen (licencia / fuente), para mostrarlo en Ajustes.
+  imageCredit      String?
+  /// Otros nombres con los que el cliente pide el producto: "leche", "inka", "papita".
+  aliases          String[] @default([])
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  packComponents  PackComponent[]  @relation("PackParent")
+  usedInPacks     PackComponent[]  @relation("PackComponentProduct")
+  priceHistory    PriceHistory[]
+  saleItems       SaleItem[]
+  stockEntryItems StockEntryItem[]
+  wasteRecords    WasteRecord[]
+
+  @@index([categoryId])
+  @@index([isQuickAccess, quickAccessOrder])
+}
+
+/// Contenido de un pack: al venderlo se descuenta el stock de cada componente.
+model PackComponent {
+  id        Int     @id @default(autoincrement())
+  packId    Int
+  pack      Product @relation("PackParent", fields: [packId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product @relation("PackComponentProduct", fields: [productId], references: [id])
+  quantity  Decimal @db.Decimal(10, 3)
+
+  @@unique([packId, productId])
+}
+
+model PriceHistory {
+  id        Int               @id @default(autoincrement())
+  productId Int
+  product   Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  oldCost   Decimal           @db.Decimal(10, 2)
+  newCost   Decimal           @db.Decimal(10, 2)
+  oldPrice  Decimal           @db.Decimal(10, 2)
+  newPrice  Decimal           @db.Decimal(10, 2)
+  source    PriceChangeSource @default(BULK_EDIT)
+  changedAt DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@index([productId, changedAt])
+}
+
+// ──────────────────────────── Fiados ─────────────────────────────────
+
+model Customer {
+  id          Int      @id @default(autoincrement())
+  name        String
+  phone       String?
+  creditLimit Decimal  @default(0) @db.Decimal(10, 2)
+  /// Suma de ventas fiadas menos abonos. Se actualiza dentro de cada transacción.
+  currentDebt Decimal  @default(0) @db.Decimal(10, 2)
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  sales            Sale[]
+  payments         CustomerPayment[]
+  whatsappMessages WhatsAppMessage[]
+}
+
+/// Abono de un casero a su deuda (total o parcial).
+model CustomerPayment {
+  id            Int           @id @default(autoincrement())
+  customerId    Int
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  cashSessionId Int?
+  cashSession   CashSession?  @relation(fields: [cashSessionId], references: [id])
+  /// CASH, YAPE o PLIN (nunca FIADO).
+  method        PaymentMethod
+  amount        Decimal       @db.Decimal(10, 2)
+  notes         String?
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  /// Quién recibió el abono.
+  userId        Int?
+  user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, createdAt])
+}
+
+// ──────────────────────────── Caja ───────────────────────────────────
+
+model CashSession {
+  id            Int               @id @default(autoincrement())
+  openedAt      DateTime          @default(now()) @db.Timestamptz(3)
+  closedAt      DateTime?         @db.Timestamptz(3)
+  openingAmount Decimal           @db.Decimal(10, 2)
+  /// Calculado al cerrar: apertura + efectivo cobrado + abonos en efectivo + ingresos - egresos.
+  expectedCash  Decimal?          @db.Decimal(10, 2)
+  countedCash   Decimal?          @db.Decimal(10, 2)
+  difference    Decimal?          @db.Decimal(10, 2)
+  status        CashSessionStatus @default(OPEN)
+  notes         String?
+  openedById    Int?
+  openedBy      User?             @relation("CashOpenedBy", fields: [openedById], references: [id])
+  closedById    Int?
+  closedBy      User?             @relation("CashClosedBy", fields: [closedById], references: [id])
+
+  sales            Sale[]
+  customerPayments CustomerPayment[]
+  cashMovements    CashMovement[]
+  stockEntries     StockEntry[]
+
+  @@index([status])
+}
+
+/// Entradas y salidas de efectivo que no son ventas (pago al panadero, sencillo, etc.).
+model CashMovement {
+  id            Int              @id @default(autoincrement())
+  cashSessionId Int
+  cashSession   CashSession      @relation(fields: [cashSessionId], references: [id])
+  type          CashMovementType
+  amount        Decimal          @db.Decimal(10, 2)
+  reason        String
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  /// Quién metió o sacó el dinero.
+  userId        Int?
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+// ──────────────────────────── Ventas ─────────────────────────────────
+
+model Sale {
+  id                 Int          @id @default(autoincrement())
+  /// Correlativo sin huecos; se asigna recién al cobrar.
+  ticketNumber       Int?         @unique
+  /// Se asigna al cobrar (un pedido de WhatsApp puede armarse antes de abrir caja).
+  cashSessionId      Int?
+  cashSession        CashSession? @relation(fields: [cashSessionId], references: [id])
+  customerId         Int?
+  customer           Customer?    @relation(fields: [customerId], references: [id])
+  /// Quién cobró la venta.
+  userId             Int?
+  user               User?        @relation(fields: [userId], references: [id])
+  status             SaleStatus   @default(PAUSED)
+  origin             SaleOrigin   @default(COUNTER)
+  /// Nombre visible de la venta en espera o del pedido ("Señora de polo rojo", "Doña Rosa").
+  label              String?
+  notes              String?
+  /// Pedidos por WhatsApp: hora en que el casero pasará a recoger.
+  pickupAt           DateTime?    @db.Timestamptz(3)
+  /// Pedidos por WhatsApp: cuándo quedó armada la bolsa.
+  preparedAt         DateTime?    @db.Timestamptz(3)
+  subtotal           Decimal      @default(0) @db.Decimal(10, 2)
+  /// Diferencia por redondeo del total (negativa si se redondea a favor del cliente).
+  roundingAdjustment Decimal      @default(0) @db.Decimal(10, 2)
+  total              Decimal      @default(0) @db.Decimal(10, 2)
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
+  completedAt        DateTime?    @db.Timestamptz(3)
+  cancelledAt        DateTime?    @db.Timestamptz(3)
+
+  items            SaleItem[]
+  payments         SalePayment[]
+  whatsappMessages WhatsAppMessage[]
+
+  @@index([status, createdAt])
+  @@index([cashSessionId])
+  @@index([completedAt])
+  @@index([customerId])
+}
+
+model SaleItem {
+  id                  Int               @id @default(autoincrement())
+  saleId              Int
+  sale                Sale              @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId           Int
+  product             Product           @relation(fields: [productId], references: [id])
+  productNameSnapshot String
+  saleTypeSnapshot    SaleType
+  quantity            Decimal           @db.Decimal(10, 3)
+  unitPriceSnapshot   Decimal           @db.Decimal(10, 2)
+  /// Costo al momento de vender: permite calcular la ganancia bruta real del día.
+  unitCostSnapshot    Decimal           @default(0) @db.Decimal(10, 2)
+  subtotal            Decimal           @db.Decimal(10, 2)
+  captureMethod       ItemCaptureMethod @default(BUTTON)
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@index([saleId])
+  @@index([productId])
+}
+
+model SalePayment {
+  id             Int           @id @default(autoincrement())
+  saleId         Int
+  sale           Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  method         PaymentMethod
+  /// Parte del total cubierta con este método.
+  amount         Decimal       @db.Decimal(10, 2)
+  /// Efectivo: monto que entregó el cliente.
+  tenderedAmount Decimal?      @db.Decimal(10, 2)
+  /// Efectivo: vuelto entregado.
+  changeAmount   Decimal?      @db.Decimal(10, 2)
+  /// Yape/Plin: marcado al cierre tras comparar con el historial del celular.
+  verifiedAt     DateTime?     @db.Timestamptz(3)
+  /// Quién lo marcó como verificado (los Yape falsos existen).
+  verifiedById   Int?
+  verifiedBy     User?         @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([saleId])
+  @@index([method, createdAt])
+}
+
+// ─────────────────────── Compras y merma ─────────────────────────────
+
+/// Compra / reposición de mercadería (mercado mayorista, distribuidor).
+model StockEntry {
+  id            Int          @id @default(autoincrement())
+  supplier      String?
+  notes         String?
+  totalCost     Decimal      @db.Decimal(10, 2)
+  /// Si se pagó con el dinero de la caja abierta (genera una salida de efectivo).
+  paidFromCash  Boolean      @default(false)
+  cashSessionId Int?
+  cashSession   CashSession? @relation(fields: [cashSessionId], references: [id])
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  /// Quién registró la compra.
+  userId        Int?
+  user          User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  items StockEntryItem[]
+
+  @@index([createdAt])
+}
+
+model StockEntryItem {
+  id           Int        @id @default(autoincrement())
+  stockEntryId Int
+  stockEntry   StockEntry @relation(fields: [stockEntryId], references: [id], onDelete: Cascade)
+  productId    Int
+  product      Product    @relation(fields: [productId], references: [id])
+  quantity     Decimal    @db.Decimal(10, 3)
+  unitCost     Decimal    @db.Decimal(10, 2)
+  subtotal     Decimal    @db.Decimal(10, 2)
+  /// Costo que tenía el producto antes de esta compra.
+  previousCost Decimal    @db.Decimal(10, 2)
+
+  @@index([productId])
+}
+
+/// Merma: frutas/verduras malogradas, productos vencidos o rotos.
+model WasteRecord {
+  id                Int      @id @default(autoincrement())
+  productId         Int
+  product           Product  @relation(fields: [productId], references: [id])
+  quantity          Decimal  @db.Decimal(10, 3)
+  estimatedCostLoss Decimal  @db.Decimal(10, 2)
+  reason            String
+  recordedAt        DateTime @default(now()) @db.Timestamptz(3)
+  /// Quién registró la merma.
+  userId            Int?
+  user              User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([recordedAt])
+}
+
+// ─────────────────────── Usuarios y sesiones ─────────────────────────
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  username     String   @unique
+  /// scrypt: "salt:hash" en hexadecimal. Nunca se guarda la contraseña.
+  passwordHash String
+  role         UserRole @default(CASHIER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  sessions   AuthSession[]
+  sales      Sale[]
+  cashOpened CashSession[] @relation("CashOpenedBy")
+  cashClosed CashSession[] @relation("CashClosedBy")
+
+  // Auditoría: quién movió dinero o mercadería.
+  cashMovements    CashMovement[]
+  stockEntries     StockEntry[]
+  wasteRecords     WasteRecord[]
+  customerPayments CustomerPayment[]
+  verifiedPayments SalePayment[]
+}
+
+/// El id es el SHA-256 del token de la cookie: si se filtra la base, los tokens no sirven.
+model AuthSession {
+  id         String   @id
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  userAgent  String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ─────────────────────────── WhatsApp ────────────────────────────────
+
+/// Mensaje entrante de un casero (webhook de Meta o simulado en la demo).
+model WhatsAppMessage {
+  id          Int            @id @default(autoincrement())
+  /// Id del mensaje en WhatsApp: evita procesar dos veces el mismo reintento de Meta.
+  waMessageId String?        @unique
+  fromPhone   String
+  fromName    String?
+  text        String
+  receivedAt  DateTime       @default(now()) @db.Timestamptz(3)
+  status      WhatsAppStatus @default(NEW)
+  simulated   Boolean        @default(false)
+  customerId  Int?
+  customer    Customer?      @relation(fields: [customerId], references: [id])
+  saleId      Int?
+  sale        Sale?          @relation(fields: [saleId], references: [id])
+
+  @@index([status, receivedAt])
+  @@index([fromPhone])
+}
+
+// ─────────────────────── Configuración ───────────────────────────────
+
+/// Contadores con bloqueo de fila (ej. "ticket" para el correlativo de tickets).
+model Counter {
+  key   String @id
+  value Int    @default(0)
+}
+
+/// Configuración única de la tienda (siempre id = 1).
+model StoreSettings {
+  id                   Int          @id @default(1)
+  storeName            String       @default("Mi Bodega")
+  address              String?
+  phone                String?
+  ruc                  String?
+  ticketFooter         String?      @default("¡Gracias por su compra, vecino!")
+  ticketWidthMm        Int          @default(58)
+  printTicketByDefault Boolean      @default(false)
+  roundingEnabled      Boolean      @default(true)
+  roundingMode         RoundingMode @default(DOWN)
+  roundingStep         Decimal      @default(0.10) @db.Decimal(4, 2)
+  beepEnabled          Boolean      @default(true)
+  /// Pesaje de bolsas: agregar solo al carrito cuando el peso se estabiliza.
+  scaleAutoAdd         Boolean      @default(true)
+  /// Milisegundos que el peso debe quedar quieto para considerarse estable.
+  scaleStableMs        Int          @default(600)
+  /// Peso mínimo para aceptar una lectura (evita tomar la balanza vacía).
+  scaleMinWeightKg     Decimal      @default(0.010) @db.Decimal(10, 3)
+  /// Peso de la bolsa que se descuenta en cada pesada (0 = no descontar).
+  bagTareKg            Decimal      @default(0) @db.Decimal(10, 3)
+  /// Prefijo (20-29) del EAN-13 de las etiquetas de bolsas pre-pesadas.
+  prepackPrefix        String       @default("21")
+  yapePhone            String?
+  /// Imagen del QR de Yape (data URL) que se muestra en el visor del cliente.
+  yapeQrImage          String?
+  plinPhone            String?
+  plinQrImage          String?
+  updatedAt            DateTime     @updatedAt @db.Timestamptz(3)
+}
