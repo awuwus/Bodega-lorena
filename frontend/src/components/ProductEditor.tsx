@@ -9,6 +9,8 @@ import { useToast } from '../lib/toast';
 import { Barcode } from './Barcode';
 import { Button, Field, inputClass, Modal, ProductImage } from './ui';
 
+const CAT_COLORS = ['#16a34a', '#2563eb', '#dc2626', '#f59e0b', '#9333ea', '#0891b2', '#db2777', '#78716c'];
+
 const num = (v: string) => Number(v.replace(',', '.'));
 
 export interface ProductDraft {
@@ -16,6 +18,8 @@ export interface ProductDraft {
   name?: string;
   imageDataUrl?: string | null;
   imageCredit?: string | null;
+  brand?: string | null;
+  manufacturer?: string | null;
 }
 
 export function ProductEditor({
@@ -54,6 +58,10 @@ export function ProductEditor({
   // null = sigue al tipo de venta (lo que se pesa viene del mercado y no se controla) hasta que la dueña lo cambie.
   const [track, setTrack] = useState<boolean | null>(product ? product.trackStock : null);
   const [barcode, setBarcode] = useState(product?.barcode ?? initial?.barcode ?? '');
+  const [brand, setBrand] = useState(product?.brand ?? initial?.brand ?? '');
+  const [manufacturer, setManufacturer] = useState(product?.manufacturer ?? initial?.manufacturer ?? '');
+  const detected = Boolean(initial?.brand || initial?.manufacturer);
+  const [newCat, setNewCat] = useState<{ name: string; type: 'UNIT' | 'WEIGHT'; color: string } | null>(null);
   const [icon, setIcon] = useState(product?.icon ?? '');
   const [aliases, setAliases] = useState((product?.aliases ?? []).join(', '));
   const [quick, setQuick] = useState(product?.isQuickAccess ?? false);
@@ -91,6 +99,8 @@ export function ProductEditor({
         ...(tracksStock && { stock: num(stock) || 0, minStock: num(minStock) || 0 }),
         barcode: barcode.trim() || null,
         icon: icon.trim() || null,
+        brand: brand.trim() || null,
+        manufacturer: manufacturer.trim() || null,
         aliases: aliases.split(',').map((a) => a.trim()).filter(Boolean),
         isQuickAccess: quick,
         sellByAmount: saleType === 'UNIT' && byAmount,
@@ -113,6 +123,18 @@ export function ProductEditor({
       for (const k of ['catalog', 'products-all']) void qc.invalidateQueries({ queryKey: [k] });
       if (onSaved) onSaved(saved);
       else onClose();
+    },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
+
+  const createCat = useMutation({
+    mutationFn: () => api.createCategory({ name: newCat!.name.trim(), defaultSaleType: newCat!.type, color: newCat!.color }),
+    onSuccess: (c) => {
+      toast(`Categoría “${c.name}” creada`, 'ok');
+      void qc.invalidateQueries({ queryKey: ['catalog'] });
+      setCategoryId(c.id);
+      if (isNew) setSaleType(c.defaultSaleType);
+      setNewCat(null);
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
@@ -166,7 +188,36 @@ export function ProductEditor({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2"><Field label="Nombre"><input ref={nameRef} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} /></Field></div>
           <Field label="Categoría">
-            <select className={inputClass} value={categoryId} onChange={(e) => setCategoryId(Number(e.target.value))}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <select className={inputClass} value={categoryId} onChange={(e) => (e.target.value === 'new' ? setNewCat({ name: '', type: 'UNIT', color: CAT_COLORS[0]! }) : setCategoryId(Number(e.target.value)))}>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="new">➕ Nueva categoría…</option>
+            </select>
+          </Field>
+          {newCat && (
+            <div className="space-y-2 rounded-xl border-2 border-brand-200 bg-brand-50 p-3 sm:col-span-2">
+              <div className="font-semibold">Nueva categoría</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input autoFocus className={inputClass} placeholder="Ej. Gaseosas" maxLength={40} value={newCat.name} onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && newCat.name.trim() && createCat.mutate()} />
+                <select className={inputClass} value={newCat.type} onChange={(e) => setNewCat({ ...newCat, type: e.target.value as 'UNIT' | 'WEIGHT' })}>
+                  <option value="UNIT">Se vende por unidad</option><option value="WEIGHT">Se vende por peso</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {CAT_COLORS.map((c) => (
+                  <button key={c} type="button" aria-label={`Color ${c}`} onClick={() => setNewCat({ ...newCat, color: c })} className={cn('h-8 w-8 rounded-full border-2', newCat.color === c ? 'border-stone-900 ring-2 ring-white' : 'border-transparent')} style={{ background: c }} />
+                ))}
+                <span className="ml-auto flex gap-2">
+                  <Button onClick={() => setNewCat(null)}>Cancelar</Button>
+                  <Button variant="primary" disabled={!newCat.name.trim() || createCat.isPending} onClick={() => createCat.mutate()}>Crear categoría</Button>
+                </span>
+              </div>
+            </div>
+          )}
+          <Field label="Marca" hint={detected && initial?.brand ? 'Detectada con Open Food Facts' : undefined}>
+            <input className={inputClass} value={brand} maxLength={80} placeholder="Ej. Inca Kola" onChange={(e) => setBrand(e.target.value)} />
+          </Field>
+          <Field label="Compañía" hint={detected && initial?.manufacturer ? 'Detectada con Open Food Facts' : detected ? 'No se encontró la compañía: puedes escribirla' : undefined}>
+            <input className={inputClass} value={manufacturer} maxLength={80} placeholder="Ej. The Coca-Cola Company" onChange={(e) => setManufacturer(e.target.value)} />
           </Field>
           <Field label="Cómo se vende">
             <select className={inputClass} value={saleType} onChange={(e) => setSaleType(e.target.value as SaleType)} disabled={!isNew}>

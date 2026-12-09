@@ -13,7 +13,7 @@ export const OFF_CREDIT = 'Foto del empaque: Open Food Facts (CC BY-SA 3.0)';
 
 interface OffResponse {
   status?: number;
-  product?: { product_name?: string; product_name_es?: string; brands?: string; quantity?: string; image_front_url?: string };
+  product?: { product_name?: string; product_name_es?: string; brands?: string; brand_owner?: string; quantity?: string; image_front_url?: string };
 }
 
 async function fetchWithTimeout(url: string): Promise<Response> {
@@ -49,7 +49,7 @@ async function downloadImage(url: string): Promise<string | null> {
 export async function lookupOpenFoodFacts(barcode: string): Promise<ProductSuggestion | null> {
   if (process.env.PRODUCT_LOOKUP === 'off') return null;
   try {
-    const fields = 'product_name,product_name_es,brands,quantity,image_front_url';
+    const fields = 'product_name,product_name_es,brands,brand_owner,quantity,image_front_url';
     const res = await fetchWithTimeout(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=${fields}`);
     if (!res.ok) return null;
     const data = (await res.json()) as OffResponse;
@@ -58,11 +58,13 @@ export async function lookupOpenFoodFacts(barcode: string): Promise<ProductSugge
     const rawName = (p.product_name_es || p.product_name || '').trim();
     const brand = (p.brands ?? '').trim();
     const quantity = (p.quantity ?? '').trim();
+    const manufacturer = (p.brand_owner ?? '').split(',')[0]!.trim();
     if (!rawName && !brand) return null;
     const imageDataUrl = p.image_front_url ? await downloadImage(p.image_front_url) : null;
     return {
       name: suggestionName(rawName, brand, quantity),
-      brand: brand || null,
+      brand: (brand.split(',')[0] ?? '').trim() || null,
+      manufacturer: manufacturer || null,
       quantity: quantity || null,
       imageDataUrl,
       imageCredit: imageDataUrl ? OFF_CREDIT : null,

@@ -1,10 +1,11 @@
 import { createHash, createHmac } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { after, afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ApiProduct, ApiSale, CashCurrentResponse, CatalogResponse, CheckoutResponse, ReportSummary } from '@bodega/shared';
+import type { ApiCategory, ApiProduct, ApiSale, CashCurrentResponse, CatalogResponse, CheckoutResponse, ReportSummary } from '@bodega/shared';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { lookupOpenFoodFacts } from '../src/lib/product-lookup.ts';
 import { clearLoginFailures, MAX_ATTEMPTS_PER_USER, recordLoginFailure } from '../src/lib/auth.ts';
 import { ADMIN_PASSWORD, CASHIER_PASSWORD, Client, startTestApp, type TestApp } from './helpers.ts';
 
@@ -569,6 +570,67 @@ describe('caja y reportes', () => {
     assert.equal(reopened.body.session?.tickets, 0);
     const sessions = (await owner.get<Array<{ sessionId: number }>>('/api/cash/sessions')).body;
     assert.ok(sessions.some((s) => s.sessionId === open.sessionId));
+  });
+});
+
+describe('categorías nuevas y compañía del producto', () => {
+  it('solo la dueña crea categorías; el nombre no se repite (sin importar mayúsculas) y el color se valida', async () => {
+    const body = { name: 'Gaseosas de prueba', defaultSaleType: 'UNIT', color: '#2563EB' };
+    assert.equal((await cashier.post('/api/categories', body)).status, 403);
+    const ok = await owner.post<ApiCategory>('/api/categories', body);
+    assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    assert.equal(ok.body.name, 'Gaseosas de prueba');
+    assert.equal(ok.body.color, '#2563eb');
+    assert.equal((await owner.post('/api/categories', { ...body, name: 'GASEOSAS DE PRUEBA' })).status, 400);
+    assert.equal((await owner.post('/api/categories', { ...body, name: 'Otra', color: 'rojo' })).status, 400);
+    const catalog = (await owner.get<CatalogResponse>('/api/catalog')).body;
+    assert.ok(catalog.categories.some((c) => c.id === ok.body.id));
+  });
+
+  it('un producto guarda y devuelve marca y compañía, y se pueden borrar', async () => {
+    const cat = (await owner.post<ApiCategory>('/api/categories', { name: 'Bebidas de prueba', defaultSaleType: 'UNIT', color: '#16a34a' })).body;
+    const created = await owner.post<ApiProduct>('/api/products', {
+      name: 'Inka Cola 600 ml de prueba',
+      categoryId: cat.id,
+      saleType: 'UNIT',
+      priceCents: 350,
+      costCents: 250,
+      brand: ' Inca Kola ',
+      manufacturer: 'The Coca-Cola Company',
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(created.body.brand, 'Inca Kola');
+    assert.equal(created.body.manufacturer, 'The Coca-Cola Company');
+    const cleared = await owner.patch<ApiProduct>(`/api/products/${created.body.id}`, { manufacturer: '' });
+    assert.equal(cleared.body.manufacturer, null);
+    assert.equal(cleared.body.brand, 'Inca Kola');
+  });
+});
+
+describe('Open Food Facts: marca y compañía', () => {
+  const realFetch = globalThis.fetch;
+  const offReply = (product: object | null) => {
+    globalThis.fetch = (async () => new Response(JSON.stringify(product ? { status: 1, product } : { status: 0 }), { status: 200 })) as typeof fetch;
+  };
+  afterEach(() => { globalThis.fetch = realFetch });
+
+  it('trae la compañía dueña (brand_owner) y la primera marca', async () => {
+    const prev = process.env.PRODUCT_LOOKUP;
+    delete process.env.PRODUCT_LOOKUP;
+    try {
+      offReply({ product_name: 'Gaseosa', brands: 'Inca Kola,Coca-Cola', brand_owner: 'The Coca-Cola Company', quantity: '600 ml' });
+      const s = await lookupOpenFoodFacts('7750182000000');
+      assert.equal(s?.brand, 'Inca Kola');
+      assert.equal(s?.manufacturer, 'The Coca-Cola Company');
+      offReply({ product_name: 'Galleta', brands: 'Field' });
+      const sinDueno = await lookupOpenFoodFacts('7750182000001');
+      assert.equal(sinDueno?.brand, 'Field');
+      assert.equal(sinDueno?.manufacturer, null);
+      offReply(null);
+      assert.equal(await lookupOpenFoodFacts('7750182000002'), null);
+    } finally {
+      if (prev !== undefined) process.env.PRODUCT_LOOKUP = prev;
+    }
   });
 });
 

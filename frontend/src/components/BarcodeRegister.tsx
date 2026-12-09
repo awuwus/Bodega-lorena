@@ -64,7 +64,7 @@ export function BarcodeRegister({
             kind: 'edit',
             product: null,
             found: Boolean(s),
-            draft: { barcode, name: s?.name, imageDataUrl: s?.imageDataUrl ?? null, imageCredit: s?.imageCredit ?? null },
+            draft: { barcode, name: s?.name, imageDataUrl: s?.imageDataUrl ?? null, imageCredit: s?.imageCredit ?? null, brand: s?.brand ?? null, manufacturer: s?.manufacturer ?? null },
           });
         }
       } catch (e) {

@@ -121,6 +121,9 @@ model Product {
   imageCredit      String?
   /// Otros nombres con los que el cliente pide el producto: "leche", "inka", "papita".
   aliases          String[] @default([])
+  /// Marca del empaque ("Inca Kola") y empresa dueña ("The Coca-Cola Company"), de Open Food Facts o escritas a mano.
+  brand            String?
+  manufacturer     String?
   isActive         Boolean  @default(true)
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @db.Timestamptz(3)

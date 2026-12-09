@@ -24,6 +24,8 @@ export function serializeProduct(p: ProductRow, role: Role): ApiProduct {
     imageUrl: p.imageUrl,
     imageCredit: p.imageCredit,
     aliases: p.aliases,
+    brand: p.brand,
+    manufacturer: p.manufacturer,
     isActive: p.isActive,
     components: p.packComponents.map((c) => ({ productId: c.productId, quantity: qty(c.quantity) })),
   };

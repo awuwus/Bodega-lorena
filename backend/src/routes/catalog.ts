@@ -39,9 +39,17 @@ const productSchema = z.object({
   quickAccessOrder: z.number().int().min(0).max(9999).optional(),
   sellByAmount: z.boolean().optional(),
   icon: z.string().trim().max(8).nullish().transform((v) => v || null),
+  brand: z.string().trim().max(80).nullish().transform((v) => v || null),
+  manufacturer: z.string().trim().max(80).nullish().transform((v) => v || null),
   aliases: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   isActive: z.boolean().optional(),
   components: z.array(z.object({ productId: z.number().int().positive(), quantity: z.number().positive().max(100_000) })).max(20).optional(),
+});
+
+const categorySchema = z.object({
+  name: z.string().trim().min(1, 'Escribe el nombre de la categoría').max(40),
+  defaultSaleType: z.enum(['UNIT', 'WEIGHT']),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color inválido'),
 });
 
 const priceChangesSchema = z.object({
@@ -142,6 +150,18 @@ export function catalogRoutes(prisma: PrismaClient): Router {
     res.json(serializePaymentQr(updated));
   });
 
+  // ── Categorías
+  router.post('/categories', requireRole('OWNER'), async (req, res) => {
+    const input = parse(categorySchema, req.body);
+    const category = await prisma.$transaction(async (tx) => {
+      const same = await tx.category.findFirst({ where: { name: { equals: input.name, mode: 'insensitive' } } });
+      if (same) throw badRequest('Ya existe una categoría con ese nombre');
+      const max = await tx.category.aggregate({ _max: { sortOrder: true } });
+      return tx.category.create({ data: { ...input, color: input.color.toLowerCase(), sortOrder: (max._max.sortOrder ?? 0) + 1 } });
+    });
+    res.status(201).json(serializeCategory(category));
+  });
+
   // ── Productos
   router.get('/products', async (req, res) => {
     const role = currentUser(req).role;
@@ -177,6 +197,8 @@ export function catalogRoutes(prisma: PrismaClient): Router {
           quickAccessOrder: input.quickAccessOrder ?? 0,
           sellByAmount: input.sellByAmount ?? false,
           icon: input.icon,
+          brand: input.brand,
+          manufacturer: input.manufacturer,
           aliases: input.aliases ?? [],
           isActive: input.isActive ?? true,
           ...(input.saleType === 'PACK' && input.components?.length
@@ -265,6 +287,8 @@ export function catalogRoutes(prisma: PrismaClient): Router {
           ...(input.quickAccessOrder !== undefined && { quickAccessOrder: input.quickAccessOrder }),
           ...(input.sellByAmount !== undefined && { sellByAmount: input.sellByAmount }),
           ...(input.icon !== undefined && { icon: input.icon }),
+          ...(input.brand !== undefined && { brand: input.brand }),
+          ...(input.manufacturer !== undefined && { manufacturer: input.manufacturer }),
           ...(input.aliases !== undefined && { aliases: input.aliases }),
           ...(input.isActive !== undefined && { isActive: input.isActive }),
         },

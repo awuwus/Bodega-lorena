@@ -19,6 +19,8 @@ import type {
   PaymentMethod,
   PriceChange,
   ProductLookupResponse,
+  CategoryInput,
+  ApiCategory,
   ProductInput,
   ReportSummary,
   SaleType,
@@ -117,6 +119,7 @@ export const api = {
   // catálogo
   catalog: () => get<CatalogResponse>('/catalog'),
   products: (all = false) => get<ApiProduct[]>(`/products${all ? '?all=1' : ''}`),
+  createCategory: (input: CategoryInput) => post<ApiCategory>('/categories', input),
   createProduct: (input: ProductInput) => post<ApiProduct>('/products', input),
   updateProduct: (id: number, input: Partial<ProductInput>) => patch<ApiProduct>(`/products/${id}`, input),
   deleteProduct: (id: number) => del<{ ok: true }>(`/products/${id}`),

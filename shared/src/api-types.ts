@@ -61,6 +61,8 @@ export interface ApiProduct {
   imageUrl: string | null;
   imageCredit: string | null;
   aliases: string[];
+  brand: string | null;
+  manufacturer: string | null;
   isActive: boolean;
   /** Packs: ingredientes (kilos o unidades). */
   components: Array<{ productId: number; quantity: number }>;
@@ -347,6 +349,12 @@ export interface StockEntryInput {
   items: Array<{ productId: number; quantity: number; unitCostCents: number; newPriceCents?: number }>;
 }
 
+export interface CategoryInput {
+  name: string;
+  defaultSaleType: SaleType;
+  color: string;
+}
+
 export interface ProductInput {
   name: string;
   barcode?: string | null;
@@ -363,6 +371,8 @@ export interface ProductInput {
   sellByAmount?: boolean;
   icon?: string | null;
   aliases?: string[];
+  brand?: string | null;
+  manufacturer?: string | null;
   isActive?: boolean;
   components?: Array<{ productId: number; quantity: number }>;
 }
@@ -396,6 +406,8 @@ export interface ApiBackupStatus {
 export interface ProductSuggestion {
   name: string;
   brand: string | null;
+  /** Empresa dueña de la marca (Open Food Facts: brand_owner), si se conoce. */
+  manufacturer: string | null;
   quantity: string | null;
   /** Foto del empaque lista para subir (data URL), o null. */
   imageDataUrl: string | null;

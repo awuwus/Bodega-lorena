@@ -81,6 +81,7 @@ function Productos() {
                 <ProductImage imageUrl={p.imageUrl} icon={p.icon} name={p.name} className="h-20 w-20 shrink-0 rounded-xl bg-stone-50" />
                 <div className="min-w-0 flex-1">
                   <div className="line-clamp-2 font-bold leading-tight">{p.name}</div>
+                  {(p.manufacturer || p.brand) && <div className="truncate text-xs text-stone-500">🏭 {p.manufacturer ?? p.brand}</div>}
                   <div className="tabular text-brand-700"><b>{formatSoles(p.priceCents)}</b> <span className="text-xs text-stone-500">{p.saleType === 'WEIGHT' ? '/kg' : 'c/u'}</span></div>
                   {p.saleType === 'PACK' ? <div className="mt-1 text-xs text-stone-400">Pack · descuenta ingredientes</div> : !p.trackStock ? <div className="mt-1 text-xs font-semibold text-stone-400">Sin control de stock</div> : (
                     <>
