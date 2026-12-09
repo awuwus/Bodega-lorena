@@ -41,15 +41,27 @@ function Productos() {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<number | 'all'>('all');
   const [onlyLow, setOnlyLow] = useState(false);
+  // Compañía (o marca, si no se conoce la compañía) para saber a quién pedirle.
+  const [maker, setMaker] = useState('all');
   const [editing, setEditing] = useState<ApiProduct | 'new' | null>(null);
   const [scanning, setScanning] = useState(false);
+
+  const makerOf = (p: ApiProduct) => p.manufacturer || p.brand || '';
+  // Solo se ofrecen las compañías de la categoría elegida.
+  const makers = useMemo(() => {
+    const inCat = cat === 'all' ? products : products.filter((p) => p.categoryId === cat);
+    return [...new Set(inCat.map(makerOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [products, cat]);
+  const makerValue = makers.includes(maker) || maker === 'none' ? maker : 'all';
 
   const list = useMemo(() => {
     let l = q.trim() ? searchProducts(products, q, 200) : products;
     if (cat !== 'all') l = l.filter((p) => p.categoryId === cat);
+    if (makerValue === 'none') l = l.filter((p) => !makerOf(p));
+    else if (makerValue !== 'all') l = l.filter((p) => makerOf(p) === makerValue);
     if (onlyLow) l = l.filter(isLow);
     return l;
-  }, [products, q, cat, onlyLow]);
+  }, [products, q, cat, makerValue, onlyLow]);
   const lowCount = products.filter((p) => p.isActive && isLow(p)).length;
 
   if (catalog.isPending || (owner && all.isPending)) return <Spinner />;
@@ -62,6 +74,11 @@ function Productos() {
         <select className={cn(inputClass, 'max-w-48')} value={cat} onChange={(e) => setCat(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
           <option value="all">Todas las categorías</option>
           {catalog.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <select className={cn(inputClass, 'max-w-56')} value={makerValue} onChange={(e) => setMaker(e.target.value)} aria-label="Compañía o marca">
+          <option value="all">Todas las compañías</option>
+          {makers.map((m) => <option key={m} value={m}>{m}</option>)}
+          <option value="none">Sin compañía</option>
         </select>
         <button onClick={() => setOnlyLow((v) => !v)} className={cn('h-11 rounded-xl border-2 px-4 font-bold', onlyLow ? 'border-red-500 bg-red-50 text-red-700' : 'border-stone-200 bg-white')}>⚠️ Stock bajo ({lowCount})</button>
         {owner && (
