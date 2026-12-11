@@ -297,6 +297,8 @@ export interface ApiCustomer {
 export interface ApiCustomerDetail extends ApiCustomer {
   fiados: Array<{ saleId: number; ticketNumber: number | null; at: string; amountCents: number; items: string[] }>;
   abonos: Array<{ id: number; at: string; method: PaymentMethod; amountCents: number; notes: string | null; userName: string | null }>;
+  /** Deudas anotadas a mano (lo que ya debía en el cuaderno), sin las anuladas. */
+  charges: Array<{ id: number; at: string; amountCents: number; notes: string | null; userName: string | null }>;
 }
 
 // ───────────────────────────── WhatsApp ─────────────────────────────

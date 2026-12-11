@@ -108,3 +108,23 @@ export function marginPercent(costCents: number, priceCents: number): number | n
   if (priceCents <= 0) return null;
   return Math.round(((priceCents - costCents) * 1000) / priceCents) / 10;
 }
+
+/** Precio para ganar `marginPct` % de la venta: costo ÷ (1 − margen), hacia arriba al paso indicado. */
+export function suggestedPriceCents(costCents: number, marginPct: number, stepCents = 10): number | null {
+  if (costCents <= 0 || marginPct < 0 || marginPct >= 100) return null;
+  return Math.ceil((costCents * 100) / (100 - marginPct) / stepCents) * stepCents;
+}
+
+export type PriceAdvice = 'NO_COST' | 'LOSS' | 'LOW' | 'OK' | 'HIGH';
+
+/** ¿El precio está bien para este costo y el margen que se quiere ganar? */
+export function priceAdvice(costCents: number, priceCents: number, targetPct: number): PriceAdvice {
+  const suggested = suggestedPriceCents(costCents, targetPct);
+  if (suggested === null) return 'NO_COST';
+  if (priceCents <= costCents) return 'LOSS';
+  const margin = marginPercent(costCents, priceCents) ?? 0;
+  // Hasta 3 puntos por debajo del objetivo todavía está bien (33 % cuando se quería 35 %).
+  if (priceCents < suggested && margin < targetPct - 3) return 'LOW';
+  // Por encima del recomendado está bien, salvo que se pase por más de 15 puntos (podría venderse menos).
+  return priceCents > suggested && margin > targetPct + 15 ? 'HIGH' : 'OK';
+}

@@ -36,7 +36,8 @@ export function Button({ variant = 'secondary', size = 'md', className, ...rest 
   );
 }
 
-export function Modal({ title, onClose, children, wide = false, footer }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
+/** `wide` = ancho para formularios de dos columnas; `wide="xl"` = casi toda la pantalla (cobrar). */
+export function Modal({ title, onClose, children, wide = false, footer }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean | 'xl'; footer?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -45,7 +46,7 @@ export function Modal({ title, onClose, children, wide = false, footer }: { titl
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3 sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className={cn('pop flex max-h-full w-full flex-col overflow-hidden rounded-3xl bg-white shadow-2xl', wide ? 'max-w-4xl' : 'max-w-xl')} role="dialog" aria-modal="true">
+      <div ref={ref} className={cn('pop flex max-h-full w-full flex-col overflow-hidden rounded-3xl bg-white shadow-2xl', wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-4xl' : 'max-w-xl')} role="dialog" aria-modal="true">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3">
           <h2 className="text-xl font-bold text-stone-800">{title}</h2>
           <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full text-stone-500 hover:bg-stone-100" aria-label="Cerrar">

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ApiSettings, CheckoutInput, PaymentInput, PaymentMethod } from '@bodega/shared';
+import { rankTenders, TENDER_CONFIDENT_SAMPLES, tenderSamplesFor, type ApiSettings, type CheckoutInput, type PaymentInput } from '@bodega/shared';
 import { Banknote, BookUser, Layers, Smartphone } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
@@ -8,17 +8,18 @@ import { cn, formatSoles, plain } from '../lib/format';
 import { Button, inputClass, Modal } from './ui';
 import { publishDisplay } from '../lib/customerDisplay';
 
-type Tab = 'CASH' | 'YAPE' | 'PLIN' | 'FIADO' | 'MIXED';
+type Tab = 'CASH' | 'YAPE' | 'FIADO' | 'MIXED';
 
-const TABS: Array<{ id: Tab; label: string; icon: typeof Banknote; color: string }> = [
-  { id: 'CASH', label: 'Efectivo', icon: Banknote, color: 'bg-brand-600' },
-  { id: 'YAPE', label: 'Yape', icon: Smartphone, color: 'bg-yape' },
-  { id: 'PLIN', label: 'Plin', icon: Smartphone, color: 'bg-plin' },
-  { id: 'FIADO', label: 'Fiado', icon: BookUser, color: 'bg-amber-600' },
-  { id: 'MIXED', label: 'Mixto', icon: Layers, color: 'bg-stone-700' },
+/** Cada método con su color: lleno cuando está elegido y suave cuando no, para reconocerlo de un vistazo. */
+const TABS: Array<{ id: Tab; label: string; icon: typeof Banknote; on: string; off: string }> = [
+  { id: 'CASH', label: 'Efectivo', icon: Banknote, on: 'bg-cash text-white shadow-lg shadow-green-600/40', off: 'border-green-400 bg-green-100 text-cash-dark hover:bg-green-200' },
+  { id: 'YAPE', label: 'Yape', icon: Smartphone, on: 'bg-yape text-white shadow-lg shadow-purple-700/40', off: 'border-purple-400 bg-purple-100 text-yape hover:bg-purple-200' },
+  { id: 'FIADO', label: 'Fiado', icon: BookUser, on: 'bg-amber-500 text-white shadow-lg shadow-amber-500/40', off: 'border-amber-400 bg-amber-100 text-amber-800 hover:bg-amber-200' },
+  { id: 'MIXED', label: 'Mixto', icon: Layers, on: 'bg-gradient-to-br from-cash to-yape text-white shadow-lg shadow-purple-700/40', off: 'border-purple-300 bg-gradient-to-br from-green-100 to-purple-100 text-stone-800 hover:from-green-200 hover:to-purple-200' },
 ];
 
-const BILLS = [10, 20, 50, 100, 200];
+/** Monto para los botones, sin "S/": 50 o 23.50. */
+const amountLabel = (cents: number) => (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
 
 export function PayModal({
   subtotalCents,
@@ -42,23 +43,33 @@ export function PayModal({
   const [tab, setTab] = useState<Tab>('CASH');
   const [round, setRound] = useState(true);
   const [tendered, setTendered] = useState('');
-  const [mixedCash, setMixedCash] = useState('');
-  const [mixedRest, setMixedRest] = useState<'YAPE' | 'PLIN' | 'FIADO'>('YAPE');
+  const [mixCash, setMixCash] = useState('');
+  const [mixYape, setMixYape] = useState('');
   const [search, setSearch] = useState('');
 
   const total = useMemo(() => applyRoundingFor(subtotalCents, settings, round), [subtotalCents, settings, round]);
   const totalCents = total.totalCents;
-  const qr = useQuery({ queryKey: ['payment-qr'], queryFn: api.paymentQr, staleTime: 120_000 });
   const customers = useQuery({ queryKey: ['customers'], queryFn: api.customers, staleTime: 15_000 });
+  // Con cuánto suelen pagar en esta bodega: ordena las sugerencias. Si falla, se usan costumbres típicas.
+  const tenderStats = useQuery({ queryKey: ['tender-stats'], queryFn: api.tenderStats, staleTime: 600_000, retry: false });
 
   const tenderedCents = Math.round(Number(tendered.replace(',', '.')) * 100) || 0;
   const change = tenderedCents - totalCents;
-  const mixedCashCents = Math.min(totalCents, Math.round(Number(mixedCash.replace(',', '.')) * 100) || 0);
-  const mixedRestCents = totalCents - mixedCashCents;
+  const toCents = (v: string) => Math.round(Number(v.replace(',', '.')) * 100) || 0;
+  const mixCashCents = toCents(mixCash);
+  const mixYapeCents = toCents(mixYape);
+  const mixSum = mixCashCents + mixYapeCents;
+  // Al escribir una parte, la otra se completa sola con lo que falta.
+  const onMix = (which: 'cash' | 'yape', raw: string) => {
+    const v = raw.replace(/[^\d.,]/g, '');
+    const c = toCents(v);
+    const other = c > 0 && c < totalCents ? plain(totalCents - c) : '';
+    if (which === 'cash') { setMixCash(v); setMixYape(other); } else { setMixYape(v); setMixCash(other); }
+  };
 
-  const needsCustomer = tab === 'FIADO' || (tab === 'MIXED' && mixedRest === 'FIADO' && mixedRestCents > 0);
+  const needsCustomer = tab === 'FIADO';
   const customer = customers.data?.find((c) => c.id === customerId) ?? null;
-  const fiadoCents = tab === 'FIADO' ? totalCents : tab === 'MIXED' && mixedRest === 'FIADO' ? mixedRestCents : 0;
+  const fiadoCents = tab === 'FIADO' ? totalCents : 0;
   const overLimit = customer !== null && fiadoCents > 0 && customer.debtCents + fiadoCents > customer.creditLimitCents;
 
   // El visor del cliente muestra cómo va el cobro.
@@ -78,17 +89,17 @@ export function PayModal({
     const t = tenderedCents || totalCents;
     valid = t >= totalCents;
     payments = [{ method: 'CASH', amountCents: totalCents, tenderedCents: t }];
-  } else if (tab === 'YAPE' || tab === 'PLIN') {
+  } else if (tab === 'YAPE') {
     valid = true;
-    payments = [{ method: tab, amountCents: totalCents }];
+    payments = [{ method: 'YAPE', amountCents: totalCents }];
   } else if (tab === 'FIADO') {
     valid = customerId !== null && !overLimit;
     payments = [{ method: 'FIADO', amountCents: totalCents }];
   } else {
-    valid = mixedCashCents > 0 && mixedRestCents > 0 && (mixedRest !== 'FIADO' || (customerId !== null && !overLimit));
+    valid = mixCashCents > 0 && mixYapeCents > 0 && mixSum === totalCents;
     payments = [
-      { method: 'CASH', amountCents: mixedCashCents, tenderedCents: mixedCashCents },
-      { method: mixedRest as PaymentMethod, amountCents: mixedRestCents },
+      { method: 'CASH', amountCents: mixCashCents, tenderedCents: mixCashCents },
+      { method: 'YAPE', amountCents: mixYapeCents },
     ];
   }
   if (totalCents <= 0) valid = false;
@@ -110,13 +121,14 @@ export function PayModal({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const digital = tab === 'YAPE' || tab === 'PLIN';
-  const qrImage = tab === 'YAPE' ? qr.data?.yapeQrImage : qr.data?.plinQrImage;
-  const phone = tab === 'YAPE' ? qr.data?.yapePhone : qr.data?.plinPhone;
+  // Todos los montos posibles, de menor a mayor para encontrarlos rápido; el más común lleva su marca.
+  const ranked = rankTenders(totalCents, tenderStats.data, Infinity);
+  const tenderOptions = ranked.map((t) => t.cents).sort((a, b) => a - b);
+  const mostCommon = tenderSamplesFor(totalCents, tenderStats.data) >= TENDER_CONFIDENT_SAMPLES ? ranked[0]?.cents : undefined;
 
   return (
     <Modal
-      wide
+      wide="xl"
       title="Cobrar"
       onClose={onClose}
       footer={
@@ -138,12 +150,12 @@ export function PayModal({
         <div className="tabular text-7xl font-extrabold tracking-tight text-stone-900">{formatSoles(totalCents)}</div>
       </div>
 
-      <div className="mb-4 grid grid-cols-5 gap-2">
+      <div className="mb-4 grid grid-cols-4 gap-2">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={cn('flex flex-col items-center gap-1 rounded-2xl border-2 py-3 font-bold transition', tab === t.id ? `${t.color} border-transparent text-white shadow-lg` : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50')}
+            className={cn('flex items-center justify-center gap-2 rounded-2xl border-2 py-3.5 text-xl font-extrabold transition', tab === t.id ? `${t.on} scale-[1.03] border-transparent` : t.off)}
           >
             <t.icon size={26} />
             {t.label}
@@ -152,46 +164,70 @@ export function PayModal({
       </div>
 
       {tab === 'CASH' && (
-        <div>
-          <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
-            <button onClick={() => setTendered(plain(totalCents))} className="rounded-xl border-2 border-brand-600 bg-brand-50 py-3 text-lg font-bold text-brand-700">
-              Exacto
-            </button>
-            {BILLS.map((b) => (
-              <button key={b} onClick={() => setTendered(String(b))} className={cn('rounded-xl border-2 py-3 text-lg font-bold', tenderedCents === b * 100 ? 'border-brand-600 bg-brand-50' : 'border-stone-200 hover:bg-stone-50')}>
-                S/ {b}
-              </button>
-            ))}
+        <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+          <div className="space-y-3">
+            <div>
+              <p className="mb-1.5 font-bold text-stone-700">¿Con cuánto te paga?</p>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-bold text-stone-400">S/</span>
+                <input
+                  className={cn(inputClass, 'h-16 border-2 border-green-400 pl-14 text-3xl font-extrabold focus:border-cash')}
+                  value={tendered}
+                  onChange={(e) => setTendered(e.target.value.replace(/[^\d.,]/g, ''))}
+                  inputMode="decimal"
+                  placeholder={plain(totalCents)}
+                  autoFocus
+                />
+                {tendered && (
+                  <button onClick={() => setTendered('')} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-sm font-semibold text-stone-400 hover:bg-stone-100 hover:text-stone-700">Borrar</button>
+                )}
+              </div>
+            </div>
+            <div>
+              <p className="mb-1.5 text-sm font-semibold text-stone-500">Toca con cuánto te paga</p>
+              <div className="grid grid-cols-5 gap-2">
+                <button onClick={() => setTendered(plain(totalCents))} className={cn('rounded-2xl border-2 py-8 text-3xl font-extrabold', tenderedCents === totalCents ? 'border-cash bg-cash text-white' : 'border-green-400 bg-green-100 text-cash-dark hover:bg-green-200')}>
+                  Exacto
+                </button>
+                {tenderOptions.map((v) => (
+                  <button key={v} onClick={() => setTendered(plain(v))} className={cn('tabular relative rounded-2xl border-2 py-8 text-3xl font-extrabold', tenderedCents === v ? 'border-cash bg-cash text-white' : v === mostCommon ? 'border-green-400 bg-green-50 hover:bg-green-100' : 'border-stone-200 bg-white hover:border-green-400 hover:bg-green-50')}>
+                    <span className="mr-1 text-lg font-bold opacity-60">S/</span>
+                    {amountLabel(v)}
+                    {v === mostCommon && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-cash px-2 text-xs font-bold text-white">más común</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-          <input className={cn(inputClass, 'h-14 text-center text-2xl font-bold')} value={tendered} onChange={(e) => setTendered(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder="¿Con cuánto paga el cliente?" autoFocus />
-          <div className={cn('mt-3 rounded-2xl p-4 text-center', tenderedCents === 0 ? 'bg-stone-100 text-stone-500' : change >= 0 ? 'bg-brand-100 text-brand-800' : 'bg-red-100 text-red-700')}>
+
+          <div className={cn('flex flex-col justify-center rounded-2xl p-4 text-center', tenderedCents === 0 ? 'bg-stone-100 text-stone-500' : change >= 0 ? 'bg-cash text-white' : 'bg-red-100 text-red-700')}>
             {tenderedCents === 0 ? (
-              <div className="text-lg font-semibold">Si paga exacto, confirma directo</div>
+              <>
+                <div className="text-lg font-semibold">Escribe o toca con cuánto paga</div>
+                <div className="mt-1 text-sm">Si paga exacto, confirma directo.</div>
+              </>
             ) : change >= 0 ? (
               <>
-                <div className="font-semibold">Vuelto</div>
+                <div className="mt-1 text-lg font-bold">{change === 0 ? 'Pagó exacto' : 'Dale de vuelto'}</div>
                 <div className="tabular text-6xl font-extrabold">{formatSoles(change)}</div>
               </>
             ) : (
               <>
                 <div className="font-semibold">Falta</div>
                 <div className="tabular text-5xl font-extrabold">{formatSoles(-change)}</div>
+                <div className="mt-1 text-sm">Pídele {formatSoles(-change)} más o cobra el resto por Yape (Mixto).</div>
               </>
             )}
           </div>
         </div>
       )}
 
-      {digital && (
-        <div className="grid items-center gap-4 rounded-2xl bg-stone-50 p-4 sm:grid-cols-[220px_1fr]">
-          <div className="mx-auto grid h-52 w-52 place-items-center overflow-hidden rounded-2xl border border-stone-200 bg-white">
-            {qrImage ? <img src={qrImage} alt={`QR de ${tab === 'YAPE' ? 'Yape' : 'Plin'}`} className="h-full w-full object-contain" /> : <span className="p-4 text-center text-stone-400">Sin QR cargado.<br />Se sube en Ajustes.</span>}
-          </div>
-          <div>
-            <p className="text-lg font-semibold">El cliente paga con {tab === 'YAPE' ? 'Yape' : 'Plin'}</p>
-            {phone && <p className="tabular text-3xl font-extrabold">{phone}</p>}
-            <p className="mt-2 text-stone-500">Revisa en tu celular que llegó el pago antes de confirmar. Se puede marcar como verificado en Caja.</p>
-          </div>
+      {tab === 'YAPE' && (
+        <div className="rounded-2xl bg-yape p-6 text-center text-white shadow-lg shadow-purple-700/30">
+          <Smartphone size={36} className="mx-auto opacity-90" />
+          <div className="mt-2 text-lg font-semibold opacity-90">Cobra por Yape</div>
+          <div className="tabular text-6xl font-extrabold">{formatSoles(totalCents)}</div>
+          <p className="mt-3 text-purple-100">Confirma cuando veas el pago en tu celular.</p>
         </div>
       )}
 
@@ -217,24 +253,31 @@ export function PayModal({
       )}
 
       {tab === 'MIXED' && (
-        <div className="grid gap-3">
+        <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <p className="mb-1 font-semibold">Paga en efectivo</p>
-              <input className={cn(inputClass, 'h-14 text-xl font-bold')} value={mixedCash} onChange={(e) => setMixedCash(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder="0.00" autoFocus />
-            </div>
-            <div>
-              <p className="mb-1 font-semibold">Y el resto ({formatSoles(Math.max(0, mixedRestCents))}) con</p>
-              <div className="grid grid-cols-3 gap-2">
-                {(['YAPE', 'PLIN', 'FIADO'] as const).map((m) => (
-                  <button key={m} onClick={() => setMixedRest(m)} className={cn('h-14 rounded-xl border-2 font-bold', mixedRest === m ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-stone-200')}>
-                    {m === 'YAPE' ? 'Yape' : m === 'PLIN' ? 'Plin' : 'Fiado'}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <label className="block rounded-2xl border-2 border-green-400 bg-green-50 p-3">
+              <span className="mb-1.5 flex items-center gap-2 text-lg font-extrabold text-cash-dark"><Banknote size={22} /> Efectivo</span>
+              <span className="relative block">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xl font-bold text-stone-400">S/</span>
+                <input className={cn(inputClass, 'h-14 border-2 border-green-400 bg-white pl-11 text-2xl font-extrabold focus:border-cash')} value={mixCash} onChange={(e) => onMix('cash', e.target.value)} inputMode="decimal" placeholder="0.00" autoFocus />
+              </span>
+            </label>
+            <label className="block rounded-2xl border-2 border-purple-400 bg-purple-50 p-3">
+              <span className="mb-1.5 flex items-center gap-2 text-lg font-extrabold text-yape"><Smartphone size={22} /> Yape</span>
+              <span className="relative block">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xl font-bold text-stone-400">S/</span>
+                <input className={cn(inputClass, 'h-14 border-2 border-purple-400 bg-white pl-11 text-2xl font-extrabold focus:border-yape')} value={mixYape} onChange={(e) => onMix('yape', e.target.value)} inputMode="decimal" placeholder="0.00" />
+              </span>
+            </label>
           </div>
-          {mixedCashCents <= 0 && <p className="text-sm text-stone-500">Escribe cuánto paga en efectivo; lo demás va al otro método.</p>}
+          {mixSum === 0 ? (
+            <p className="text-center text-stone-500">Escribe cuánto paga en efectivo o por Yape; la otra parte se completa sola.</p>
+          ) : (
+            <p className={cn('tabular rounded-xl p-3 text-center font-bold', valid ? 'bg-stone-100 text-stone-800' : 'bg-red-50 text-red-700')}>
+              <span className="text-cash-dark">{formatSoles(mixCashCents)} en efectivo</span> + <span className="text-yape">{formatSoles(mixYapeCents)} por Yape</span> = {formatSoles(mixSum)}{' '}
+              {mixSum === totalCents ? (mixCashCents > 0 && mixYapeCents > 0 ? '✔' : '· usa una sola forma de pago') : mixSum < totalCents ? `· faltan ${formatSoles(totalCents - mixSum)}` : `· sobran ${formatSoles(mixSum - totalCents)}`}
+            </p>
+          )}
         </div>
       )}
 

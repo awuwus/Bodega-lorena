@@ -6,6 +6,8 @@ import {
   formatSoles,
   lineSubtotalCents,
   marginPercent,
+  priceAdvice,
+  suggestedPriceCents,
   milliToDecimal,
   toCents,
   toMilli,
@@ -52,4 +54,21 @@ test('margen y formato', () => {
   assert.equal(marginPercent(100, 0), null);
   assert.equal(formatSoles(420), 'S/ 4.20');
   assert.equal(formatSoles(-7), '-S/ 0.07');
+});
+
+test('precio recomendado: costo ÷ (1 − margen), redondeado hacia arriba a 10 céntimos', () => {
+  assert.equal(suggestedPriceCents(300, 25), 400);
+  assert.equal(suggestedPriceCents(220, 35), 340); // 3.38 → 3.40
+  assert.equal(suggestedPriceCents(0, 25), null);
+});
+
+test('consejo de precio: pierdes, ganas poco, está bien o muy alto', () => {
+  assert.equal(priceAdvice(0, 100, 25), 'NO_COST');
+  assert.equal(priceAdvice(300, 300, 25), 'LOSS');
+  assert.equal(priceAdvice(300, 350, 25), 'LOW'); // 14.3 %
+  assert.equal(priceAdvice(800, 1200, 35), 'OK', '33.3 % con objetivo 35 % todavía está bien');
+  assert.equal(priceAdvice(300, 400, 25), 'OK');
+  assert.equal(priceAdvice(300, 480, 25), 'OK'); // 37.5 %
+  assert.equal(priceAdvice(300, 600, 25), 'HIGH'); // 50 %
+  assert.equal(priceAdvice(10, 20, 25), 'OK');
 });

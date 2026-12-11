@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { buildTenderStats } from '@bodega/shared';
 import { currentUser, requireRole } from '../lib/auth.ts';
 import { conflict, intParam, notFound, parse } from '../lib/http.ts';
 import type { PrismaClient } from '../generated/prisma/client.ts';
@@ -76,6 +77,23 @@ export function salesRoutes(prisma: PrismaClient): Router {
       take: limit,
     });
     res.json(rows.map(serializeSale));
+  });
+
+  // Con cuánto suelen pagar en efectivo (solo conteos por costumbre): ordena las sugerencias del cobro.
+  router.get('/tender-stats', async (_req, res) => {
+    const rows = await prisma.$queryRaw<Array<{ total: string; tendered: string }>>`
+      SELECT sp.amount::text AS total, sp."tenderedAmount"::text AS tendered
+      FROM "SalePayment" sp
+      JOIN "Sale" s ON s.id = sp."saleId"
+      WHERE s.status = 'COMPLETED'
+        AND sp.method = 'CASH'
+        AND sp."tenderedAmount" IS NOT NULL
+        AND s."completedAt" >= now() - interval '90 days'
+        AND NOT EXISTS (SELECT 1 FROM "SalePayment" o WHERE o."saleId" = sp."saleId" AND o.id <> sp.id)
+      ORDER BY s."completedAt" DESC
+      LIMIT 3000`;
+    const toCents = (v: string) => Math.round(Number(v) * 100);
+    res.json(buildTenderStats(rows.map((r) => ({ totalCents: toCents(r.total), tenderedCents: toCents(r.tendered) }))));
   });
 
   router.get('/:id', async (req, res) => {

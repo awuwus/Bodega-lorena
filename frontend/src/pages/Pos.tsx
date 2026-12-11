@@ -140,7 +140,7 @@ export function PosPage() {
   const addProduct = useCallback(
     (product: ApiProduct, method: CaptureMethod, qty = 1) => {
       if (product.priceCents <= 0) {
-        toast(`"${product.name}" no tiene precio. Actualízalo en Inventario.`, 'error');
+        toast(`"${product.name}" no tiene precio. Ponlo en Precios (o en su ficha de Inventario).`, 'error');
         beep.error();
         return;
       }
@@ -712,7 +712,6 @@ function ProductCard({
   onToggleFavorite?: () => void;
 }) {
   const { price, unit } = priceLabel(product.priceCents, product.saleType);
-  const low = product.trackStock && product.saleType !== 'PACK' && product.stock <= 0;
   return (
     <div className="relative">
       <button onClick={onPick} className={cn('group flex w-full flex-col overflow-hidden rounded-2xl border-2 bg-white text-left shadow-sm transition active:scale-[0.97]', highlight ? 'border-brand-600 ring-4 ring-brand-200' : 'border-stone-200 hover:border-brand-500 hover:shadow-md')}>
@@ -726,7 +725,6 @@ function ProductCard({
         </div>
       </button>
       {product.saleType === 'WEIGHT' && <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-stone-900/80 px-2 py-0.5 text-xs font-bold text-white">⚖️ kg</span>}
-      {low && <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">Sin stock</span>}
       {onToggleFavorite ? (
         <button
           onClick={onToggleFavorite}

@@ -14,6 +14,11 @@ const customerSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+const chargeSchema = z.object({
+  amountCents: z.number().int().positive('El monto debe ser mayor a cero').max(5_000_000),
+  notes: z.string().trim().max(200).nullish(),
+});
+
 const abonoSchema = z.object({
   method: z.enum(['CASH', 'YAPE', 'PLIN']),
   amountCents: z.number().int().positive().max(5_000_000),
@@ -30,6 +35,11 @@ function serialize(c: Customer, lastPurchase: Date | null): ApiCustomer {
     notes: c.notes,
     lastPurchaseAt: iso(lastPurchase),
   };
+}
+
+function assertNoDebt(c: Customer): void {
+  const debt = cents(c.currentDebt);
+  if (debt > 0) throw conflict(`${c.name} debe ${formatSoles(debt)}: cóbrale o anula su deuda antes de eliminarlo`, 'HAS_DEBT');
 }
 
 export function customersRoutes(prisma: PrismaClient): Router {
@@ -63,7 +73,7 @@ export function customersRoutes(prisma: PrismaClient): Router {
     const id = intParam(req.params.id);
     const customer = await prisma.customer.findUnique({ where: { id } });
     if (!customer) throw notFound('El casero no existe');
-    const [fiados, abonos, last] = await Promise.all([
+    const [fiados, abonos, charges, last] = await Promise.all([
       prisma.sale.findMany({
         where: { customerId: id, status: 'COMPLETED', payments: { some: { method: 'FIADO' } } },
         include: { payments: { where: { method: 'FIADO' } }, items: { select: { productNameSnapshot: true, quantity: true, saleTypeSnapshot: true } } },
@@ -71,6 +81,12 @@ export function customersRoutes(prisma: PrismaClient): Router {
         take: 40,
       }),
       prisma.customerPayment.findMany({ where: { customerId: id }, orderBy: { createdAt: 'desc' }, take: 40, include: { user: { select: { name: true } } } }),
+      prisma.customerCharge.findMany({
+        where: { customerId: id, voidedAt: null },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
+        include: { user: { select: { name: true } } },
+      }),
       prisma.sale.aggregate({ where: { customerId: id, status: 'COMPLETED' }, _max: { completedAt: true } }),
     ]);
     const detail: ApiCustomerDetail = {
@@ -93,6 +109,13 @@ export function customersRoutes(prisma: PrismaClient): Router {
         notes: a.notes,
         userName: a.user?.name ?? null,
       })),
+      charges: charges.map((c) => ({
+        id: c.id,
+        at: c.createdAt.toISOString(),
+        amountCents: cents(c.amount),
+        notes: c.notes,
+        userName: c.user?.name ?? null,
+      })),
     };
     res.json(detail);
   });
@@ -100,6 +123,9 @@ export function customersRoutes(prisma: PrismaClient): Router {
   router.patch('/:id', requireRole('OWNER'), async (req, res) => {
     const id = intParam(req.params.id);
     const input = parse(customerSchema.partial(), req.body);
+    const current = await prisma.customer.findUnique({ where: { id } });
+    if (!current || !current.isActive) throw notFound('El casero no existe');
+    if (input.isActive === false) assertNoDebt(current);
     const updated = await prisma.customer.update({
       where: { id },
       data: {
@@ -111,6 +137,52 @@ export function customersRoutes(prisma: PrismaClient): Router {
       },
     });
     res.json(serialize(updated, null));
+  });
+
+  // Eliminar: se oculta (las ventas pasadas se conservan). Solo sin deuda.
+  router.delete('/:id', requireRole('OWNER'), async (req, res) => {
+    const id = intParam(req.params.id);
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${id} FOR UPDATE`;
+      const customer = await tx.customer.findUnique({ where: { id } });
+      if (!customer || !customer.isActive) throw notFound('El casero no existe');
+      assertNoDebt(customer);
+      await tx.customer.update({ where: { id }, data: { isActive: false } });
+    });
+    res.json({ ok: true });
+  });
+
+  // Deuda anotada a mano (lo del cuaderno): sube la deuda sin venta y sin tocar la caja.
+  router.post('/:id/charges', requireRole('OWNER'), async (req, res) => {
+    const id = intParam(req.params.id);
+    const input = parse(chargeSchema, req.body);
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${id} FOR UPDATE`;
+      const customer = await tx.customer.findUnique({ where: { id } });
+      if (!customer || !customer.isActive) throw notFound('El casero no existe');
+      await tx.customerCharge.create({
+        data: { customerId: id, amount: centsToDecimal(input.amountCents), notes: input.notes?.trim() || null, userId: currentUser(req).id },
+      });
+      return tx.customer.update({ where: { id }, data: { currentDebt: centsToDecimal(cents(customer.currentDebt) + input.amountCents) } });
+    });
+    res.status(201).json(serialize(result, null));
+  });
+
+  // Anular una deuda anotada por error.
+  router.post('/:id/charges/:chargeId/void', requireRole('OWNER'), async (req, res) => {
+    const id = intParam(req.params.id);
+    const chargeId = intParam(req.params.chargeId);
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${id} FOR UPDATE`;
+      const charge = await tx.customerCharge.findUnique({ where: { id: chargeId } });
+      if (!charge || charge.customerId !== id) throw notFound('Esa deuda no existe');
+      if (charge.voidedAt) throw conflict('Esa deuda ya fue anulada');
+      const customer = await tx.customer.findUniqueOrThrow({ where: { id } });
+      await tx.customerCharge.update({ where: { id: chargeId }, data: { voidedAt: new Date() } });
+      const newDebt = Math.max(0, cents(customer.currentDebt) - cents(charge.amount));
+      return tx.customer.update({ where: { id }, data: { currentDebt: centsToDecimal(newDebt) } });
+    });
+    res.json(serialize(result, null));
   });
 
   // Abono (total o parcial) a la deuda de un casero.

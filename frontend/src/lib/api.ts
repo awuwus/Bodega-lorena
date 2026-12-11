@@ -20,6 +20,7 @@ import type {
   PriceChange,
   ProductLookupResponse,
   CategoryInput,
+  TenderStats,
   ApiCategory,
   ProductInput,
   ReportSummary,
@@ -119,6 +120,7 @@ export const api = {
   // catálogo
   catalog: () => get<CatalogResponse>('/catalog'),
   products: (all = false) => get<ApiProduct[]>(`/products${all ? '?all=1' : ''}`),
+  tenderStats: () => get<TenderStats>('/sales/tender-stats'),
   createCategory: (input: CategoryInput) => post<ApiCategory>('/categories', input),
   createProduct: (input: ProductInput) => post<ApiProduct>('/products', input),
   updateProduct: (id: number, input: Partial<ProductInput>) => patch<ApiProduct>(`/products/${id}`, input),
@@ -185,6 +187,9 @@ export const api = {
     patch<ApiCustomer>(`/customers/${id}`, input),
   customerPayment: (id: number, input: { method: Exclude<PaymentMethod, 'FIADO'>; amountCents: number; notes?: string | null }) =>
     post<ApiCustomerDetail>(`/customers/${id}/payments`, input),
+  customerCharge: (id: number, input: { amountCents: number; notes?: string | null }) => post<ApiCustomer>(`/customers/${id}/charges`, input),
+  voidCustomerCharge: (id: number, chargeId: number) => post<ApiCustomer>(`/customers/${id}/charges/${chargeId}/void`),
+  deleteCustomer: (id: number) => del<{ ok: true }>(`/customers/${id}`),
 
   // inventario
   stockEntries: (limit = 20) => get<StockEntryRow[]>(`/stock-entries?limit=${limit}`),

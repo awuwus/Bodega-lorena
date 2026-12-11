@@ -9,7 +9,10 @@
   --color-brand-600: #16a34a;
   --color-brand-700: #15803d;
   --color-brand-800: #166534;
-  --color-yape: #742284;
+  /* Colores de pago: vivos para reconocerlos de un vistazo. */
+  --color-yape: #7b1fa2;
+  --color-cash: #0f9d58;
+  --color-cash-dark: #0b6b3c;
   --color-plin: #00a6d6;
 }
 

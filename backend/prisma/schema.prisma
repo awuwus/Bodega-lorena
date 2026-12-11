@@ -180,6 +180,7 @@ model Customer {
 
   sales            Sale[]
   payments         CustomerPayment[]
+  charges          CustomerCharge[]
   whatsappMessages WhatsAppMessage[]
 }
 
@@ -198,6 +199,23 @@ model CustomerPayment {
   /// Quién recibió el abono.
   userId        Int?
   user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, createdAt])
+}
+
+/// Deuda anotada a mano, sin venta (ej. lo que ya debía en el cuaderno). No mueve la caja.
+model CustomerCharge {
+  id         Int       @id @default(autoincrement())
+  customerId Int
+  customer   Customer  @relation(fields: [customerId], references: [id])
+  amount     Decimal   @db.Decimal(10, 2)
+  notes      String?
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  /// Si se anuló (se anotó por error), cuándo.
+  voidedAt   DateTime? @db.Timestamptz(3)
+  /// Quién la anotó.
+  userId     Int?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([customerId, createdAt])
 }
@@ -401,6 +419,7 @@ model User {
   stockEntries     StockEntry[]
   wasteRecords     WasteRecord[]
   customerPayments CustomerPayment[]
+  customerCharges  CustomerCharge[]
   verifiedPayments SalePayment[]
 }
 

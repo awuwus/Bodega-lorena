@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import { after, afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ApiCategory, ApiProduct, ApiSale, CashCurrentResponse, CatalogResponse, CheckoutResponse, ReportSummary } from '@bodega/shared';
+import type { ApiCategory, ApiProduct, TenderStats, ApiSale, CashCurrentResponse, CatalogResponse, CheckoutResponse, ReportSummary } from '@bodega/shared';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -171,6 +171,19 @@ describe('cobro de ventas', () => {
     assert.deepEqual(res.body.sale.payments.map((p) => p.method), ['CASH', 'YAPE']);
   });
 
+  it('aprende con cuánto pagan en efectivo (solo pagos en efectivo, sin datos del cliente)', async () => {
+    assert.equal((await new Client(app.baseUrl).get('/api/sales/tender-stats')).status, 401);
+    const before = (await cashier.get<TenderStats>('/api/sales/tender-stats')).body;
+    const sale = await cashier.post<CheckoutResponse>('/api/sales', { items: [line('Aceite Primor 1 L', 1000)], payments: [cashPay(1150, 2000)] });
+    assert.equal(sale.status, 201, JSON.stringify(sale.body));
+    const after = (await cashier.get<TenderStats>('/api/sales/tender-stats')).body;
+    assert.equal(after.samples, before.samples + 1);
+    const b = after.buckets.B20!;
+    const prev = before.buckets.B20 ?? {};
+    assert.equal((b.UP_10 ?? 0) - (prev.UP_10 ?? 0), 0.5, 'S/ 11.50 pagado con 20 = siguiente 10 y siguiente 20');
+    assert.equal((b.UP_20 ?? 0) - (prev.UP_20 ?? 0), 0.5);
+  });
+
   it('rechaza pagos que no suman, efectivo insuficiente y cantidades inválidas', async () => {
     const mismatch = await cashier.post('/api/sales', { items: [line('Pan francés', 5000)], payments: [cashPay(50)] });
     assert.equal(mismatch.status, 400);
@@ -304,6 +317,59 @@ describe('fiados', () => {
     assert.equal(cancelled.body.status, 'CANCELLED');
     assert.equal(await stockOf('Coca-Cola 1.5 L'), stockBefore);
     assert.equal((await cashier.get(`/api/customers/${casero.id}`)).body.debtCents, debtBefore);
+  });
+
+  it('la dueña anota una deuda del cuaderno sin tocar la caja y puede anularla', async () => {
+    const debtBefore = (await cashier.get(`/api/customers/${casero.id}`)).body.debtCents;
+    const cashBefore = (await owner.get<CashCurrentResponse>('/api/cash/current')).body.session?.expectedCashCents ?? null;
+    assert.equal((await cashier.post(`/api/customers/${casero.id}/charges`, { amountCents: 20_000 })).status, 403);
+    assert.equal((await owner.post(`/api/customers/${casero.id}/charges`, { amountCents: 0 })).status, 400);
+
+    // No la frena el límite de fiado: es una deuda que ya existía.
+    const charged = await owner.post(`/api/customers/${casero.id}/charges`, { amountCents: 20_000, notes: 'Deuda del cuaderno' });
+    assert.equal(charged.status, 201, JSON.stringify(charged.body));
+    assert.equal(charged.body.debtCents, debtBefore + 20_000);
+    const detail = (await cashier.get(`/api/customers/${casero.id}`)).body;
+    assert.equal(detail.charges.length, 1);
+    assert.equal(detail.charges[0].notes, 'Deuda del cuaderno');
+    assert.equal(detail.charges[0].amountCents, 20_000);
+    const cashAfter = (await owner.get<CashCurrentResponse>('/api/cash/current')).body.session?.expectedCashCents ?? null;
+    assert.equal(cashAfter, cashBefore, 'anotar deuda no mueve la caja');
+
+    const chargeId = detail.charges[0].id;
+    assert.equal((await cashier.post(`/api/customers/${casero.id}/charges/${chargeId}/void`)).status, 403);
+    const voided = await owner.post(`/api/customers/${casero.id}/charges/${chargeId}/void`);
+    assert.equal(voided.status, 200);
+    assert.equal(voided.body.debtCents, debtBefore);
+    assert.equal((await owner.post(`/api/customers/${casero.id}/charges/${chargeId}/void`)).status, 409);
+    assert.equal((await cashier.get(`/api/customers/${casero.id}`)).body.charges.length, 0);
+  });
+
+  it('la dueña edita al casero; uno que no existe da 404', async () => {
+    const otro = (await owner.post('/api/customers', { name: 'Casero para editar' })).body;
+    const edited = await owner.patch(`/api/customers/${otro.id}`, { name: 'Casero editado', phone: '911 222 333', notes: 'Vive al frente' });
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
+    assert.equal(edited.body.name, 'Casero editado');
+    assert.equal(edited.body.phone, '911 222 333');
+    assert.equal(edited.body.notes, 'Vive al frente');
+    assert.equal((await cashier.patch(`/api/customers/${otro.id}`, { name: 'Otro' })).status, 403);
+    assert.equal((await owner.patch('/api/customers/999999', { name: 'Nadie' })).status, 404);
+  });
+
+  it('no se elimina a un casero que debe; sin deuda se oculta de la lista', async () => {
+    const created = (await owner.post('/api/customers', { name: 'Casero a eliminar' })).body;
+    await owner.post(`/api/customers/${created.id}/charges`, { amountCents: 5000 });
+    assert.equal((await cashier.delete(`/api/customers/${created.id}`)).status, 403);
+    const blocked = await owner.delete(`/api/customers/${created.id}`);
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.code, 'HAS_DEBT');
+    assert.equal((await owner.patch(`/api/customers/${created.id}`, { isActive: false })).status, 409);
+
+    assert.equal((await cashier.post(`/api/customers/${created.id}/payments`, { method: 'YAPE', amountCents: 5000 })).status, 201);
+    assert.equal((await owner.delete(`/api/customers/${created.id}`)).status, 200);
+    const list = (await cashier.get<Array<{ id: number }>>('/api/customers')).body;
+    assert.ok(!list.some((c) => c.id === created.id));
+    assert.equal((await owner.delete(`/api/customers/${created.id}`)).status, 404);
   });
 });
 

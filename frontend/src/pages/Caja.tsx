@@ -8,20 +8,6 @@ import { cn, dateLabel, errorMessage, formatSoles, timeLabel } from '../lib/form
 import { useAuth, useCashQuery } from '../lib/hooks';
 import { useToast } from '../lib/toast';
 
-const DENOMS: Array<{ cents: number; label: string; kind: 'bill' | 'coin' }> = [
-  { cents: 20000, label: 'S/ 200', kind: 'bill' },
-  { cents: 10000, label: 'S/ 100', kind: 'bill' },
-  { cents: 5000, label: 'S/ 50', kind: 'bill' },
-  { cents: 2000, label: 'S/ 20', kind: 'bill' },
-  { cents: 1000, label: 'S/ 10', kind: 'bill' },
-  { cents: 500, label: 'S/ 5', kind: 'coin' },
-  { cents: 200, label: 'S/ 2', kind: 'coin' },
-  { cents: 100, label: 'S/ 1', kind: 'coin' },
-  { cents: 50, label: '50 cént.', kind: 'coin' },
-  { cents: 20, label: '20 cént.', kind: 'coin' },
-  { cents: 10, label: '10 cént.', kind: 'coin' },
-];
-
 export function CajaPage() {
   const cash = useCashQuery();
   const history = useQuery({ queryKey: ['cash-sessions'], queryFn: () => api.cashSessions(20) });
@@ -219,18 +205,15 @@ function MovementModal({ type, onClose }: { type: 'IN' | 'OUT'; onClose: () => v
 }
 
 function CloseModal({ session, onClose, onDone, showProfit }: { session: CashSummary; onClose: () => void; onDone: (s: CashSummary) => void; showProfit: boolean }) {
-  const [counts, setCounts] = useState<Record<number, string>>({});
   const [manual, setManual] = useState('');
   const [notes, setNotes] = useState('');
   const qc = useQueryClient();
   const toast = useToast();
 
-  const fromCounts = DENOMS.reduce((sum, d) => sum + d.cents * (Number(counts[d.cents]) || 0), 0);
-  const hasCounts = Object.values(counts).some((v) => Number(v) > 0);
-  const manualCents = Math.round(Number(manual.replace(',', '.')) * 100) || 0;
-  const counted = hasCounts ? fromCounts : manualCents;
+  // Se cuenta todo el efectivo junto y se escribe el total: no hace falta separar billetes y monedas.
+  const counted = Math.round(Number(manual.replace(',', '.')) * 100) || 0;
   const diff = counted - session.expectedCashCents;
-  const entered = hasCounts || manual !== '';
+  const entered = manual !== '';
 
   const close = useMutation({
     mutationFn: () => api.closeCash({ countedCents: counted, notes: notes || null }),
@@ -248,19 +231,22 @@ function CloseModal({ session, onClose, onDone, showProfit }: { session: CashSum
       footer={<div className="flex items-center gap-3"><div className="flex-1 text-stone-500">Revisa el conteo: al cerrar ya no se puede cambiar.</div><Button variant="dark" size="lg" disabled={!entered || close.isPending} onClick={() => close.mutate()}><Lock size={18} /> Cerrar caja</Button></div>}>
       <div className="grid gap-5 md:grid-cols-[1fr_320px]">
         <div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {DENOMS.map((d) => (
-              <label key={d.cents} className={cn('flex items-center gap-2 rounded-xl border-2 p-2', d.kind === 'bill' ? 'border-brand-200 bg-brand-50' : 'border-stone-200 bg-stone-50')}>
-                <span className="w-16 font-bold">{d.label}</span>
-                <span className="text-stone-400">×</span>
-                <input className="h-10 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-center text-lg font-bold outline-none focus:border-brand-600" inputMode="numeric" value={counts[d.cents] ?? ''} onChange={(e) => setCounts((c) => ({ ...c, [d.cents]: e.target.value.replace(/\D/g, '') }))} placeholder="0" />
-              </label>
-            ))}
-          </div>
-          <div className="mt-3">
-            <Field label="…o escribe el total contado (S/)"><input className={inputClass} value={manual} disabled={hasCounts} onChange={(e) => setManual(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder={hasCounts ? 'Usando el conteo por billetes' : '0.00'} /></Field>
-          </div>
-          <div className="mt-3"><Field label="Observaciones (opcional)"><input className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field></div>
+          <label className="block">
+            <span className="mb-1.5 block text-lg font-bold text-stone-700">¿Cuánto efectivo hay en la caja?</span>
+            <span className="relative block">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-bold text-stone-400">S/</span>
+              <input
+                className={cn(inputClass, 'h-16 border-2 border-brand-200 pl-14 text-3xl font-extrabold focus:border-brand-600')}
+                value={manual}
+                onChange={(e) => setManual(e.target.value.replace(/[^\d.,]/g, ''))}
+                inputMode="decimal"
+                placeholder="0.00"
+                autoFocus
+              />
+            </span>
+            <span className="mt-1.5 block text-sm text-stone-500">Cuenta todos los billetes y monedas y escribe el total.</span>
+          </label>
+          <div className="mt-4"><Field label="Observaciones (opcional)"><input className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field></div>
         </div>
         <div className="space-y-3">
           <div className="rounded-2xl bg-stone-100 p-4">
